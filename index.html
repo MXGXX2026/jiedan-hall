@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0A0F14">
+<title>接单大厅</title>
+<style>
+:root{
+  --bg:#0A0F14; --surface:#151D24; --surface2:#1B2731; --line:rgba(255,255,255,.07);
+  --accent:#2EE6A8; --accent2:#4FF7C0; --deep:#17B98A; --yellow:#FFC93C;
+  --text:#EAF2F6; --dim:#8598A6; --dim2:#6F8390; --red:#FF5C6C;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  margin:0;background:radial-gradient(120% 60% at 50% 0%,#12212A 0%,#0A0F14 60%,#080C10 100%);
+  color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  display:flex;justify-content:center;overflow:hidden;
+}
+.app{width:100%;max-width:520px;height:100dvh;display:flex;flex-direction:column;position:relative}
+header{padding:18px 18px 8px}
+header h1{margin:0;font-size:23px;letter-spacing:.5px}
+header p{margin:6px 0 0;font-size:12.5px;color:var(--dim)}
+main{flex:1;overflow-y:auto;padding:0 16px 24px;scrollbar-width:none}
+main::-webkit-scrollbar{display:none}
+nav{
+  display:flex;gap:6px;padding:8px 10px calc(10px + env(safe-area-inset-bottom));
+  background:rgba(13,20,26,.92);backdrop-filter:blur(12px);border-top:1px solid var(--line);
+}
+nav button{
+  flex:1;border:0;background:transparent;color:var(--dim);font-size:12.5px;
+  padding:11px 0;border-radius:12px;font-family:inherit;cursor:pointer;transition:.18s;
+}
+nav button.on{color:var(--accent);background:rgba(46,230,168,.08);font-weight:700}
+.chips{display:flex;gap:8px;margin:6px 0 0;flex-wrap:wrap}
+.chip{
+  border:1px solid rgba(255,255,255,.08);background:#161F26;color:var(--dim);
+  font-size:12.5px;padding:8px 14px;border-radius:20px;font-family:inherit;cursor:pointer;transition:.18s;
+}
+.chip.on{background:linear-gradient(135deg,var(--accent2),var(--deep));color:#06231A;border-color:transparent;font-weight:700}
+.count{font-size:12px;color:var(--dim2);margin:14px 0 0}
+.card{
+  margin-top:12px;padding:16px;border-radius:18px;border:1px solid var(--line);
+  background:linear-gradient(160deg,#1A242C,#121A21);
+}
+.card .top{display:flex;align-items:center;gap:8px}
+.tag{font-size:11px;font-weight:700;padding:4px 9px;border-radius:8px}
+.tag.egg{color:var(--yellow);background:rgba(255,201,60,.12)}
+.tag.mc{color:var(--accent);background:rgba(46,230,168,.12)}
+.time{margin-left:auto;font-size:11px;color:var(--dim2)}
+.need{margin:10px 0 0;font-size:15.5px;line-height:1.55;font-weight:600}
+.meta{margin-top:8px;font-size:12px;color:#7B8F9C;line-height:1.5}
+.num{
+  margin-top:10px;display:flex;align-items:center;gap:8px;padding:9px 12px;
+  border-radius:10px;background:#0F171E;font-size:12px;
+}
+.num b{margin-left:auto;font-size:13px;letter-spacing:.5px}
+.num b.lock{color:#5E7280;font-weight:400}
+.num b.open{color:var(--accent)}
+.btn{
+  width:100%;margin-top:14px;padding:14px;border:0;border-radius:13px;font-family:inherit;
+  font-size:15px;font-weight:700;color:#06231A;cursor:pointer;
+  background:linear-gradient(135deg,var(--accent2),var(--deep));
+  box-shadow:0 8px 24px -12px rgba(46,230,168,.9);transition:.15s;
+}
+.btn:active{transform:scale(.985)}
+.btn.ghost{background:transparent;border:1px solid rgba(255,255,255,.16);color:var(--dim);box-shadow:none;font-weight:500;font-size:13.5px;padding:12px}
+.mini{
+  font-size:12.5px;color:var(--accent);font-weight:700;padding:7px 12px;border-radius:10px;
+  border:1px solid rgba(46,230,168,.35);background:transparent;font-family:inherit;cursor:pointer;
+}
+.foot{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:12.5px;color:var(--dim2)}
+.banner{
+  display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;
+  background:rgba(46,230,168,.08);color:var(--accent);font-size:12px;margin-top:6px;
+}
+.label{margin:18px 0 0;font-size:12px;font-weight:700;color:#8FA3B0}
+input,textarea{
+  width:100%;margin-top:8px;padding:13px 14px;border-radius:13px;font-family:inherit;font-size:15px;
+  background:#161F26;border:1px solid rgba(46,230,168,.16);color:var(--text);outline:none;
+}
+input::placeholder,textarea::placeholder{color:#5E7280}
+input:focus,textarea:focus{border-color:rgba(46,230,168,.5);box-shadow:0 0 0 3px rgba(46,230,168,.08)}
+textarea{min-height:104px;resize:none;line-height:1.55}
+.games{display:flex;gap:10px;margin-top:8px}
+.games button{
+  flex:1;padding:13px 0;border-radius:13px;font-family:inherit;font-size:14px;cursor:pointer;
+  background:#161F26;border:1px solid rgba(255,255,255,.08);color:var(--dim);transition:.18s;
+}
+.games button.on{background:linear-gradient(135deg,var(--accent2),var(--deep));color:#06231A;border-color:transparent;font-weight:700}
+.note{font-size:11.5px;color:var(--dim2);margin-top:14px;line-height:1.6}
+.empty{
+  margin-top:10px;padding:22px;border-radius:14px;text-align:center;font-size:12.5px;color:var(--dim2);
+  border:1px dashed rgba(255,255,255,.09);background:rgba(20,29,36,.5);
+}
+.sect{margin:22px 0 0;font-size:12px;font-weight:700;color:#8FA3B0}
+.linkbtn{display:block;width:100%;margin-top:26px;padding:12px;border:0;background:transparent;color:var(--dim2);font-size:12.5px;font-family:inherit;cursor:pointer}
+.mask{
+  position:fixed;inset:0;background:rgba(0,0,0,.72);backdrop-filter:blur(3px);
+  display:none;align-items:center;justify-content:center;padding:22px;z-index:50;
+}
+.mask.show{display:flex}
+.sheet{
+  width:100%;max-width:400px;border-radius:22px;padding:20px;border:1px solid var(--line);
+  background:linear-gradient(160deg,#1A242C,#111920);animation:pop .22s ease-out;
+}
+@keyframes pop{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:none}}
+.sheet h2{margin:0;font-size:17px}
+.sheet .sub{margin:5px 0 0;font-size:12px;color:var(--dim)}
+.capHead{display:flex;align-items:center;gap:8px}
+.capHead .badge{margin-left:auto;font-size:10.5px;font-weight:700;color:var(--accent);background:rgba(46,230,168,.1);padding:4px 8px;border-radius:8px}
+.capTarget{margin-top:10px;font-size:12px;color:#7FA093;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.capBox{margin-top:14px;border-radius:14px;overflow:hidden;background:#0C1319;line-height:0}
+.capBox canvas{display:block;width:100%}
+.capTrack{
+  position:relative;margin-top:14px;height:46px;border-radius:23px;background:#1A242C;
+  overflow:hidden;user-select:none;touch-action:none;
+}
+.capFill{position:absolute;left:0;top:0;bottom:0;width:46px;border-radius:23px;background:linear-gradient(90deg,#12946E,#2EE6A8);transition:background .2s}
+.capKnob{
+  position:absolute;left:0;top:0;width:46px;height:46px;border-radius:23px;background:#fff;
+  display:flex;align-items:center;justify-content:center;color:#0D5C46;font-size:15px;font-weight:700;
+  box-shadow:0 3px 12px rgba(0,0,0,.45);cursor:grab;touch-action:none;
+}
+.capKnob.dragging{cursor:grabbing}
+.capKnob.ok{background:var(--accent);color:#06231A}
+.capHint{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:13px;color:#9FB3C0;pointer-events:none;
+}
+.capHint.hide{opacity:0}
+.capMsg{min-height:17px;margin-top:10px;font-size:12px;color:var(--dim2);text-align:center}
+.capMsg.bad{color:var(--red)}
+.capMsg.good{color:var(--accent)}
+.okHead{display:flex;align-items:center;gap:12px}
+.okDot{width:44px;height:44px;border-radius:22px;background:var(--accent);color:#06231A;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700;flex:0 0 auto}
+.row{display:flex;align-items:center;gap:10px;margin-top:8px;padding:12px;border-radius:12px;background:#0F171E}
+.row .k{flex:1;min-width:0}
+.row .k small{display:block;font-size:11px;color:var(--dim2)}
+.row .k div{font-size:14px;font-weight:700;margin-top:3px;word-break:break-all;line-height:1.45}
+.toast{
+  position:fixed;left:50%;bottom:88px;transform:translate(-50%,12px);opacity:0;pointer-events:none;
+  background:rgba(30,42,51,.96);border:1px solid var(--line);color:var(--text);font-size:13px;
+  padding:10px 16px;border-radius:12px;transition:.22s;z-index:99;white-space:nowrap;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1 id="hTitle">接单大厅</h1>
+    <p id="hSub">点单免费 · 抢单先到先得</p>
+  </header>
+  <main id="view"></main>
+  <nav id="nav">
+    <button data-tab="0" class="on">接单大厅</button>
+    <button data-tab="1">免费点单</button>
+    <button data-tab="2">我的</button>
+  </nav>
+</div>
+<div class="mask" id="mask"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+var KEY = 'jiedan_orders_v1';
+var EGG = 0, MC = 1;
+var state = { tab: 0, filter: -1, postGame: 0, orders: [] };
+
+function $(s){ return document.querySelector(s); }
+
+function load(){
+  try {
+    var raw = localStorage.getItem(KEY);
+    if (raw) {
+      var arr = JSON.parse(raw);
+      if (Array.isArray(arr) && arr.length) return arr;
+    }
+  } catch (e) {}
+  return null;
+}
+function persist(){ try { localStorage.setItem(KEY, JSON.stringify(state.orders)); } catch (e) {} }
+
+function seed(){
+  var now = Date.now();
+  var list = [
+    { game:EGG, nick:'蛋仔小北', number:'312904786', contact:'QQ：482913', need:'求带过关 第三章「极速追击」，我自己老是掉下去，会玩的大佬来一个', ago:7 },
+    { game:MC, nick:'方块阿哲', number:'MineKing_07', contact:'微信：mineking_07', need:'帮我造一个中世纪城堡外观，风格参考欧洲古堡，材料随意，我有存档', ago:19 },
+    { game:MC, nick:'月光奶糖', number:'Steve_Craft', contact:'QQ：775341', need:'一起双人跑图，能进前十就行，主要想拿活动奖励', ago:33 },
+    { game:EGG, nick:'MC_老陈', number:'700532181', contact:'QQ：130928', need:'帮我搭一个全自动红石甘蔗农场，要求能自动收割和分类', ago:55 },
+    { game:MC, nick:'红石小鹿', number:'RedLamp_233', contact:'微信：redlamp233', need:'求助：生存模式找不到钻石，教一下 1.20 的挖矿技巧和坐标', ago:88 },
+    { game:EGG, nick:'蛋仔皮蛋', number:'205841933', contact:'QQ：663927', need:'帮我做一个资源包，把 UI 改成简洁深色风格，谢谢', ago:126 }
+  ];
+  var out = [];
+  for (var i = 0; i < list.length; i++) {
+    var o = list[i];
+    out.push({
+      id: 'seed_' + i, game: o.game, nick: o.nick, number: o.number, contact: o.contact,
+      need: o.need, time: now - o.ago * 60000, status: 0, mine: false, takenByMe: false, taker: '', takenTime: 0
+    });
+  }
+  out.push({
+    id:'seed_done', game:MC, nick:'白桦林', number:'Birch_Leaf', contact:'QQ：889912',
+    need:'帮忙把出生点传送阵修好，我已经接了这个单', time: now - 40*60000,
+    status:1, mine:false, takenByMe:true, taker:'我', takenTime: now - 30*60000
+  });
+  return out;
+}
+
+function gameName(g){ return g === EGG ? '蛋仔派对' : '我的世界'; }
+function numberLabel(g){ return g === EGG ? '蛋仔数字编号' : 'MC 编号 / MC 名'; }
+function esc(s){
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+    return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
+  });
+}
+function timeAgo(t){
+  var d = Date.now() - t;
+  if (d < 60000) return '刚刚';
+  if (d < 3600000) return Math.floor(d/60000) + ' 分钟前';
+  if (d < 86400000) return Math.floor(d/3600000) + ' 小时前';
+  var dt = new Date(t);
+  return (dt.getMonth()+1) + '-' + dt.getDate() + ' ' + String(dt.getHours()).padStart(2,'0') + ':' + String(dt.getMinutes()).padStart(2,'0');
+}
+function toast(msg){
+  var t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._h);
+  t._h = setTimeout(function(){ t.classList.remove('show'); }, 1800);
+}
+
+function render(){
+  var titles = ['接单大厅','免费点单','我的'];
+  var subs = ['点单免费 · 抢单先到先得','发布需求完全免费，不涉及任何金额','我抢到的单和我发布的单'];
+  $('#hTitle').textContent = titles[state.tab];
+  $('#hSub').textContent = subs[state.tab];
+  var navs = document.querySelectorAll('#nav button');
+  for (var i = 0; i < navs.length; i++) navs[i].classList.toggle('on', i === state.tab);
+
+  if (state.tab === 0) renderHall();
+  else if (state.tab === 1) renderPost();
+  else renderMine();
+}
+
+function renderHall(){
+  var v = $('#view');
+  var pending = state.orders.filter(function(o){
+    return o.status === 0 && (state.filter === -1 || o.game === state.filter);
+  });
+  var chips = '';
+  var names = ['全部','蛋仔派对','我的世界'];
+  for (var i = 0; i < 3; i++) {
+    chips += '<button class="chip ' + (state.filter === i-1 ? 'on':'') + '" data-act="filter" data-g="' + (i-1) + '">' + names[i] + '</button>';
+  }
+  var html = '<div class="chips">' + chips + '</div><p class="count">待接单 ' + pending.length + ' 个</p>';
+  if (!pending.length) {
+    html += '<div class="empty">这一栏暂时没有单<br><span style="color:#5E7280">去「免费点单」发一个，马上有人抢</span></div>';
+  } else {
+    for (var j = 0; j < pending.length; j++) html += cardHtml(pending[j]);
+  }
+  v.innerHTML = html;
+  v.scrollTop = 0;
+}
+
+function cardHtml(o){
+  var egg = o.game === EGG;
+  var unlocked = o.status === 1 && o.takenByMe;
+  var h = '<div class="card">';
+  h += '<div class="top"><span class="tag ' + (egg ? 'egg' : 'mc') + '">' + gameName(o.game) + '</span>';
+  h += '<span class="time">' + timeAgo(o.time) + '</span></div>';
+  h += '<p class="need">' + esc(o.need) + '</p>';
+  h += '<p class="meta">发布者 · ' + esc(o.nick) + (o.contact ? '　' + esc(o.contact) : '') + '</p>';
+  h += '<div class="num"><span style="color:#6F8390">' + numberLabel(o.game) + '</span>';
+  h += '<b class="' + (unlocked ? 'open' : 'lock') + '">' + (unlocked ? esc(o.number) : '•••••• 抢单后可见') + '</b></div>';
+  if (o.status === 0) {
+    h += '<button class="btn" data-act="grab" data-id="' + o.id + '">立即抢单</button>';
+  } else {
+    h += '<div class="foot"><span style="color:' + (o.takenByMe ? '#2EE6A8' : '#6F8390') + '">' + (o.takenByMe ? '已抢到 · 可联系对方' : '已被抢走') + '</span>';
+    if (o.takenByMe) h += '<button class="mini" style="margin-left:auto" data-act="copycard" data-id="' + o.id + '">复制对方信息</button>';
+    h += '</div>';
+  }
+  h += '</div>';
+  return h;
+}
+
+function renderPost(){
+  var g = state.postGame;
+  var h = '<div class="banner">全程免费 · 不收费、不打赏、不转账</div>';
+  h += '<p class="label">选择游戏</p><div class="games">';
+  h += '<button data-act="game" data-g="0" class="' + (g===0?'on':'') + '">蛋仔派对</button>';
+  h += '<button data-act="game" data-g="1" class="' + (g===1?'on':'') + '">我的世界</button></div>';
+  h += '<p class="label">你的游戏昵称</p><input id="fNick" maxlength="20" placeholder="例如：蛋仔小北">';
+  h += '<p class="label">' + (g===EGG ? '蛋仔数字编号' : 'MC 编号 / MC 名') + '</p>';
+  h += '<input id="fNum" maxlength="32" placeholder="' + (g===EGG ? '例如：312904786' : '例如：MineKing_07') + '">';
+  h += '<p class="label">需要什么帮助</p><textarea id="fNeed" maxlength="200" placeholder="写清楚需求，接单的人更容易看懂"></textarea>';
+  h += '<p class="label">联系方式</p><input id="fContact" maxlength="40" placeholder="QQ / 微信 / 游戏内 ID">';
+  h += '<p class="note">抢单成功后，接单方才能看到你的编号和联系方式。</p>';
+  h += '<button class="btn" data-act="publish" style="margin-top:16px">免费发布点单</button>';
+  $('#view').innerHTML = h;
+  $('#view').scrollTop = 0;
+}
+
+function renderMine(){
+  var mine = state.orders.filter(function(o){ return o.status === 1 && o.takenByMe; });
+  var posted = state.orders.filter(function(o){ return o.mine; });
+  var h = '<p class="sect">我抢到的单 (' + mine.length + ')</p>';
+  if (!mine.length) h += '<div class="empty">还没抢到单，去大厅碰碰手速</div>';
+  else for (var i = 0; i < mine.length; i++) h += cardHtml(mine[i]);
+  h += '<p class="sect">我发布的单 (' + posted.length + ')</p>';
+  if (!posted.length) h += '<div class="empty">你还没发过单</div>';
+  else {
+    for (var j = 0; j < posted.length; j++) {
+      var o = posted[j];
+      h += '<div class="card"><div class="top"><span class="tag ' + (o.game===EGG?'egg':'mc') + '">' + gameName(o.game) + '</span>';
+      h += '<span class="time" style="color:' + (o.status===0 ? '#FFC93C':'#2EE6A8') + '">' + (o.status===0 ? '等待抢单' : (o.takenByMe ? '已被自己接' : '已被接走')) + '</span></div>';
+      h += '<p class="need">' + esc(o.need) + '</p>';
+      h += '<p class="meta">' + esc(o.nick) + ' · ' + numberLabel(o.game) + ' ' + esc(o.number) + (o.contact ? ' · ' + esc(o.contact) : '') + '</p></div>';
+    }
+  }
+  h += '<button class="linkbtn" data-act="reset">重置演示数据</button>';
+  $('#view').innerHTML = h;
+  $('#view').scrollTop = 0;
+}
+
+function openMask(html){
+  var m = $('#mask');
+  m.innerHTML = '<div class="sheet">' + html + '</div>';
+  m.classList.add('show');
+}
+function closeMask(){
+  var m = $('#mask');
+  m.classList.remove('show');
+  m.innerHTML = '';
+}
+
+function roundRect(c, x, y, w, h, r){
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+
+function paintArt(c, w, h){
+  var g = c.createLinearGradient(0, 0, w, h);
+  var palettes = [
+    ['#1B3A4B','#2A6F6B'], ['#3A2A4B','#1B4B5A'], ['#243B2E','#1F4A5C'],
+    ['#3B2F1E','#23504E'], ['#2B2B4D','#155E63']
+  ];
+  var p = palettes[Math.floor(Math.random() * palettes.length)];
+  g.addColorStop(0, p[0]);
+  g.addColorStop(1, p[1]);
+  c.fillStyle = g;
+  c.fillRect(0, 0, w, h);
+  for (var i = 0; i < 7; i++) {
+    c.beginPath();
+    var r = 14 + Math.random() * (h * 0.55);
+    c.arc(Math.random() * w, Math.random() * h, r, 0, Math.PI * 2);
+    c.fillStyle = 'rgba(255,255,255,' + (0.03 + Math.random() * 0.09).toFixed(3) + ')';
+    c.fill();
+  }
+  for (var k = 0; k < 6; k++) {
+    c.save();
+    c.translate(Math.random() * w, Math.random() * h);
+    c.rotate(Math.random() * Math.PI);
+    c.fillStyle = 'rgba(46,230,168,' + (0.05 + Math.random() * 0.12).toFixed(3) + ')';
+    c.fillRect(-30, -3, 60 + Math.random() * 50, 3 + Math.random() * 6);
+    c.restore();
+  }
+  c.strokeStyle = 'rgba(255,255,255,.06)';
+  for (var x = 0; x < w; x += 26) {
+    c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke();
+  }
+  for (var y = 0; y < h; y += 26) {
+    c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke();
+  }
+}
+
+function openCaptcha(order){
+  var title = order.need.length > 16 ? order.need.slice(0, 16) + '…' : order.need;
+  openMask(
+    '<div class="capHead"><div><h2>安全验证</h2><p class="sub">拖动拼图滑块，验证你是真人</p></div><span class="badge">防脚本</span></div>' +
+    '<p class="capTarget">目标单：' + esc(title) + '</p>' +
+    '<div class="capBox"><canvas id="capCv"></canvas></div>' +
+    '<div class="capTrack" id="capTrack"><div class="capFill" id="capFill"></div>' +
+    '<span class="capHint" id="capHint">拖动滑块完成拼图</span>' +
+    '<div class="capKnob" id="capKnob">→</div></div>' +
+    '<p class="capMsg" id="capMsg">缺口位置每次随机，脚本无法稳定通过</p>' +
+    '<button class="btn ghost" data-act="capcancel" style="margin-top:16px">取消</button>'
+  );
+  setupCaptcha(order);
+}
+
+function setupCaptcha(order){
+  var cv = $('#capCv');
+  var box = cv.parentElement;
+  var W = box.clientWidth;
+  var H = Math.round(Math.min(150, Math.max(120, W * 0.44)));
+  var dpr = window.devicePixelRatio || 1;
+  cv.width = W * dpr;
+  cv.height = H * dpr;
+  cv.style.width = W + 'px';
+  cv.style.height = H + 'px';
+  var ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  var art = document.createElement('canvas');
+  art.width = W * dpr;
+  art.height = H * dpr;
+  var ac = art.getContext('2d');
+  ac.setTransform(dpr, 0, 0, dpr, 0, 0);
+  paintArt(ac, W, H);
+
+  var pad = 8;
+  var piece = 38;
+  var range = W - pad * 2 - piece;
+  var gapRatio = 0.16 + Math.random() * 0.68;
+  var progress = 0;
+  var gapY = (H - piece) / 2;
+  var dragging = false;
+  var downAt = 0;
+  var moves = 0;
+  var passed = false;
+  var fails = 0;
+
+  var track = $('#capTrack');
+  var knob = $('#capKnob');
+  var fill = $('#capFill');
+  var hint = $('#capHint');
+  var msg = $('#capMsg');
+
+  function knobRange(){ return track.clientWidth - knob.offsetWidth; }
+
+  function draw(){
+    ctx.clearRect(0, 0, W, H);
+    ctx.drawImage(art, 0, 0, W, H);
+    var gx = pad + gapRatio * range;
+    ctx.fillStyle = 'rgba(6,11,15,.9)';
+    roundRect(ctx, gx, gapY, piece, piece, 8);
+    ctx.fill();
+    ctx.setLineDash([5, 4]);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = passed ? 'rgba(46,230,168,.95)' : 'rgba(46,230,168,.7)';
+    roundRect(ctx, gx, gapY, piece, piece, 8);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    var px = pad + progress * range;
+    ctx.save();
+    roundRect(ctx, px, gapY, piece, piece, 8);
+    ctx.clip();
+    ctx.drawImage(art, 0, 0, W, H);
+    ctx.restore();
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = passed ? 'rgba(46,230,168,.95)' : 'rgba(255,255,255,.6)';
+    roundRect(ctx, px, gapY, piece, piece, 8);
+    ctx.stroke();
+  }
+
+  function setProgress(p){
+    progress = Math.max(0, Math.min(1, p));
+    var x = progress * knobRange();
+    knob.style.left = x + 'px';
+    fill.style.width = (x + knob.offsetWidth) + 'px';
+    draw();
+  }
+
+  function resetKnob(){
+    knob.style.transition = 'left .22s ease-out';
+    fill.style.transition = 'width .22s ease-out';
+    setProgress(0);
+    setTimeout(function(){
+      knob.style.transition = '';
+      fill.style.transition = '';
+      if (!passed) { gapRatio = 0.16 + Math.random() * 0.68; draw(); }
+    }, 230);
+  }
+
+  function fail(text){
+    fails++;
+    msg.textContent = text;
+    msg.className = 'capMsg bad';
+    hint.classList.remove('hide');
+    if (fails >= 3) {
+      msg.textContent = '操作过于频繁，请稍候 5 秒';
+      track.style.opacity = '.45';
+      setTimeout(function(){ track.style.opacity = ''; fails = 0; }, 5000);
+    }
+    resetKnob();
+  }
+
+  function judge(){
+    var cost = Date.now() - downAt;
+    if (passed) return;
+    if (cost < 260) { fail('滑动过快，疑似脚本抢单'); return; }
+    if (moves < 5) { fail('轨迹异常（瞬间跳位），请手动滑动'); return; }
+    if (Math.abs(progress - gapRatio) <= 0.035) {
+      passed = true;
+      knob.classList.add('ok');
+      knob.textContent = '✓';
+      hint.classList.add('hide');
+      msg.className = 'capMsg good';
+      msg.textContent = '验证通过，正在为你抢单…';
+      draw();
+      setTimeout(function(){ grabOrder(order); }, 520);
+    } else {
+      fail('拼图未对齐，请重新拖动');
+    }
+  }
+
+  knob.addEventListener('pointerdown', function(e){
+    if (passed) return;
+    dragging = true;
+    downAt = Date.now();
+    moves = 0;
+    knob.classList.add('dragging');
+    try { knob.setPointerCapture(e.pointerId); } catch (err) {}
+    e.preventDefault();
+  });
+  knob.addEventListener('pointermove', function(e){
+    if (!dragging) return;
+    var rect = track.getBoundingClientRect();
+    var x = e.clientX - rect.left - knob.offsetWidth / 2;
+    setProgress(knobRange() ? x / knobRange() : 0);
+    moves++;
+    e.preventDefault();
+  });
+  knob.addEventListener('pointerup', function(e){
+    if (!dragging) return;
+    dragging = false;
+    knob.classList.remove('dragging');
+    judge();
+    e.preventDefault();
+  });
+  knob.addEventListener('pointercancel', function(){
+    dragging = false;
+    resetKnob();
+  });
+  setProgress(0);
+}
+
+function grabOrder(order){
+  closeMask();
+  var lost = Math.random() * 100 < 18;
+  var idx = -1;
+  for (var i = 0; i < state.orders.length; i++) if (state.orders[i].id === order.id) idx = i;
+  if (idx < 0) { toast('这一单已经不在了'); render(); return; }
+  var o = state.orders[idx];
+  if (o.status !== 0) { showLost(); render(); return; }
+  if (lost) {
+    o.status = 1;
+    o.takenByMe = false;
+    o.taker = ['手速党','抢单王','夜猫子','路人甲','老玩家','闪电侠'][Math.floor(Math.random()*6)];
+    o.takenTime = Date.now();
+    persist();
+    render();
+    showLost();
+    return;
+  }
+  o.status = 1;
+  o.takenByMe = true;
+  o.taker = '我';
+  o.takenTime = Date.now();
+  persist();
+  render();
+  showSuccess(o);
+}
+
+function infoRow(k, v, copyable){
+  var h = '<div class="row"><div class="k"><small>' + esc(k) + '</small><div>' + esc(v) + '</div></div>';
+  if (copyable) h += '<button class="mini" data-act="copyone" data-v="' + esc(v) + '">复制</button>';
+  h += '</div>';
+  return h;
+}
+
+function fullText(o){
+  return '【接单大厅】\n游戏：' + gameName(o.game) + '\n昵称：' + o.nick + '\n' + numberLabel(o.game) + '：' + o.number + '\n联系方式：' + (o.contact || '未填写') + '\n需求：' + o.need;
+}
+
+function showSuccess(o){
+  openMask(
+    '<div class="okHead"><div class="okDot">✓</div><div><h2>抢单成功</h2><p class="sub">对方信息已解锁，尽快联系</p></div></div>' +
+    infoRow('游戏', gameName(o.game)) +
+    infoRow('对方昵称', o.nick) +
+    infoRow(numberLabel(o.game), o.number, true) +
+    infoRow('联系方式', o.contact || '未填写', true) +
+    infoRow('需求内容', o.need) +
+    '<button class="btn" data-act="copyall" data-id="' + o.id + '" style="margin-top:16px">复制全部信息</button>' +
+    '<button class="btn ghost" data-act="maskclose" style="margin-top:10px">知道了</button>'
+  );
+}
+
+function showLost(){
+  openMask(
+    '<h2>手慢了</h2><p class="sub" style="line-height:1.65;margin-top:10px">这一单刚刚被别人抢先接走，验证码通过也来不及了，换一单试试。</p>' +
+    '<button class="btn" data-act="maskclose" style="margin-top:18px">去抢下一单</button>'
+  );
+}
+
+function copy(text){
+  var done = function(){ toast('已复制到剪贴板'); };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done, function(){ fallbackCopy(text, done); });
+  } else fallbackCopy(text, done);
+}
+function fallbackCopy(text, done){
+  var ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); done(); } catch (e) { toast('复制失败，请长按手动复制'); }
+  document.body.removeChild(ta);
+}
+
+function findOrder(id){
+  for (var i = 0; i < state.orders.length; i++) if (state.orders[i].id === id) return state.orders[i];
+  return null;
+}
+
+document.addEventListener('click', function(e){
+  var el = e.target.closest('[data-act]');
+  if (el) {
+    var act = el.getAttribute('data-act');
+    if (act === 'filter') { state.filter = parseInt(el.getAttribute('data-g'), 10); render(); }
+    else if (act === 'game') { state.postGame = parseInt(el.getAttribute('data-g'), 10); renderPost(); }
+    else if (act === 'grab') {
+      var o = findOrder(el.getAttribute('data-id'));
+      if (!o) return;
+      if (o.mine) { toast('这是你自己发的单'); return; }
+      openCaptcha(o);
+    }
+    else if (act === 'capcancel') { closeMask(); }
+    else if (act === 'maskclose') { closeMask(); }
+    else if (act === 'copyone') { copy(el.getAttribute('data-v')); }
+    else if (act === 'copyall') { var o2 = findOrder(el.getAttribute('data-id')); if (o2) copy(fullText(o2)); }
+    else if (act === 'copycard') { var o3 = findOrder(el.getAttribute('data-id')); if (o3) copy(fullText(o3)); }
+    else if (act === 'publish') publish();
+    else if (act === 'reset') {
+      if (confirm('确定重置为演示数据？你发布的单会被清空。')) {
+        state.orders = seed();
+        persist();
+        render();
+        toast('已重置');
+      }
+    }
+    return;
+  }
+  var nb = e.target.closest('#nav button');
+  if (nb) { state.tab = parseInt(nb.getAttribute('data-tab'), 10); state.filter = -1; render(); return; }
+  if (e.target.id === 'mask') closeMask();
+});
+
+function publish(){
+  var nick = ($('#fNick') || {}).value || '';
+  var num = ($('#fNum') || {}).value || '';
+  var need = ($('#fNeed') || {}).value || '';
+  var contact = ($('#fContact') || {}).value || '';
+  nick = nick.trim(); num = num.trim(); need = need.trim(); contact = contact.trim();
+  if (!nick) { toast('先填一下游戏昵称'); return; }
+  if (!num) { toast(state.postGame === EGG ? '填一下蛋仔数字编号' : '填一下 MC 编号或 MC 名'); return; }
+  if (need.length < 4) { toast('需求写详细一点，至少 4 个字'); return; }
+  var id = 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  state.orders.unshift({
+    id: id, game: state.postGame, nick: nick, number: num, need: need, contact: contact,
+    time: Date.now(), status: 0, mine: true, takenByMe: false, taker: '', takenTime: 0
+  });
+  persist();
+  toast('发布成功，完全免费');
+  state.tab = 0;
+  state.filter = -1;
+  render();
+}
+
+(function init(){
+  var saved = load();
+  state.orders = saved || seed();
+  if (!saved) persist();
+  render();
+})();
+</script>
+</body>
+</html>
