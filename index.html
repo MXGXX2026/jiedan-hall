@@ -199,19 +199,23 @@ var SB_URL = 'https://adgoqwlvvavtdnezzwpy.supabase.co';
 var SB_KEY = 'sb_publishable_pqlbcR7Gq-Mxlg3wd7MZFg_ycfBQMAX';
 var EGG = 0, MC = 1, MINI = 2;
 
-var TOKEN = (function(){
-  var t = null;
-  try { t = localStorage.getItem('jiedan_uid'); } catch (e) {}
-  if (!t) {
-    t = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'u' + Date.now() + Math.random().toString(36).slice(2, 10);
-    try { localStorage.setItem('jiedan_uid', t); } catch (e) {}
-  }
-  return t;
+var AUTH = (function(){
+  try { return JSON.parse(localStorage.getItem('jiedan_auth') || 'null'); } catch (e) { return null; }
 })();
+var TOKEN = AUTH ? AUTH.uid : '';
+var MYCODE = AUTH ? AUTH.code : '';
 
-var MYCODE = TOKEN.replace(/-/g, '').slice(0, 6).toUpperCase();
+var state = { tab: 0, filter: -1, postGame: 0, hall: null, mine: null, online: false, busy: false, authMode: 'login' };
 
-var state = { tab: 0, filter: -1, postGame: 0, hall: null, mine: null, online: false, busy: false };
+function setAuth(a){
+  AUTH = a;
+  TOKEN = a ? a.uid : '';
+  MYCODE = a ? a.code : '';
+  try {
+    if (a) localStorage.setItem('jiedan_auth', JSON.stringify(a));
+    else localStorage.removeItem('jiedan_auth');
+  } catch (e) {}
+}
 
 function $(s){ return document.querySelector(s); }
 
@@ -227,7 +231,7 @@ function rpc(fn, body){
 }
 
 function refresh(silent){
-  if (state.busy) return;
+  if (!AUTH || state.busy) return;
   state.busy = true;
   Promise.all([rpc('jiedan_list', { p_token: TOKEN }), rpc('jiedan_mine', { p_token: TOKEN })])
     .then(function(res){
@@ -274,6 +278,9 @@ function toast(msg){
 }
 
 function render(){
+  if (!AUTH) { renderAuth(state.authMode); return; }
+  $('#nav').style.display = 'flex';
+  $('#dot').style.display = 'flex';
   var titles = ['接单大厅','免费点单','我的'];
   var subs = ['点单免费 · 抢单先到先得 · 可指定打手','发布需求完全免费，不涉及任何金额','我的接单号 · 我抢到的 · 我发布的'];
   $('#hTitle').textContent = titles[state.tab];
@@ -287,6 +294,96 @@ function render(){
   if (state.tab === 0) renderHall();
   else if (state.tab === 1) renderPost();
   else renderMine();
+}
+
+function renderAuth(mode){
+  state.authMode = mode || 'login';
+  $('#nav').style.display = 'none';
+  $('#dot').style.display = 'none';
+  $('#hTitle').textContent = state.authMode === 'reg' ? '注册接单号' : '登录';
+  $('#hSub').textContent = state.authMode === 'reg' ? '一个号就是你的打手身份，免费' : '用接单号和密码登录';
+  var h = '<div class="banner">全程免费 · 点单不收费、抢单不收费</div>';
+  h += '<p class="label">接单号</p><input id="aCode" maxlength="8" placeholder="4-8 位字母或数字，例如 XB2026" style="text-transform:uppercase">';
+  if (state.authMode === 'reg') {
+    h += '<p class="label">昵称</p><input id="aNick" maxlength="12" placeholder="别人看到的名字">';
+    h += '<p class="label">密码</p><input id="aPwd" type="password" maxlength="20" placeholder="至少 4 位">';
+    h += '<p class="label">再输一次密码</p><input id="aPwd2" type="password" maxlength="20" placeholder="确认密码">';
+    h += '<button class="btn" data-act="signup" style="margin-top:18px">注册并进入</button>';
+    h += '<button class="btn ghost" data-act="authmode" data-mode="login" style="margin-top:10px">已有接单号，去登录</button>';
+    h += '<p class="note">接单号注册后不能改，它就是别人指定你接单时填的那个号。</p>';
+  } else {
+    h += '<p class="label">密码</p><input id="aPwd" type="password" maxlength="20" placeholder="密码">';
+    h += '<button class="btn" data-act="login" style="margin-top:18px">登录</button>';
+    h += '<button class="btn ghost" data-act="authmode" data-mode="reg" style="margin-top:10px">没有号？注册一个</button>';
+    h += '<p class="note">换手机、换浏览器，用同一个号密码登录，抢到的单还在你名下。</p>';
+  }
+  $('#view').innerHTML = h;
+  $('#view').scrollTop = 0;
+}
+
+function authFail(r){
+  var m = {
+    code_len: '接单号要 4-8 位', code_char: '接单号只能用字母和数字',
+    nick: '昵称 1-12 个字', pwd_len: '密码至少 4 位',
+    exists: '这个接单号已经有人用了', nouser: '没有这个接单号', pwd: '密码不对'
+  };
+  toast(m[r] || '操作失败，再试一次');
+}
+
+function doLogin(btn){
+  var code = (($('#aCode') || {}).value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  var pwd = (($('#aPwd') || {}).value || '');
+  if (code.length < 4) { toast('接单号至少 4 位'); return; }
+  if (!pwd) { toast('填一下密码'); return; }
+  btn.disabled = true;
+  btn.textContent = '登录中…';
+  rpc('jiedan_login', { p_code: code, p_pwd: pwd }).then(function(r){
+    if (r && r.ok) {
+      setAuth({ uid: r.uid, code: r.code, nick: r.nick });
+      state.tab = 0; state.filter = -1; state.hall = null; state.mine = null;
+      toast('欢迎回来，' + r.nick);
+      render();
+      refresh(true);
+    } else {
+      btn.disabled = false;
+      btn.textContent = '登录';
+      authFail(r && r.reason);
+    }
+  }).catch(function(){
+    btn.disabled = false;
+    btn.textContent = '登录';
+    toast('连不上服务器，检查网络');
+  });
+}
+
+function doSignup(btn){
+  var code = (($('#aCode') || {}).value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  var nick = (($('#aNick') || {}).value || '').trim();
+  var pwd = (($('#aPwd') || {}).value || '');
+  var pwd2 = (($('#aPwd2') || {}).value || '');
+  if (code.length < 4) { toast('接单号至少 4 位'); return; }
+  if (!nick) { toast('填一下昵称'); return; }
+  if (pwd.length < 4) { toast('密码至少 4 位'); return; }
+  if (pwd !== pwd2) { toast('两次密码不一样'); return; }
+  btn.disabled = true;
+  btn.textContent = '注册中…';
+  rpc('jiedan_signup', { p_code: code, p_nick: nick, p_pwd: pwd }).then(function(r){
+    if (r && r.ok) {
+      setAuth({ uid: r.uid, code: r.code, nick: r.nick });
+      state.tab = 0; state.filter = -1; state.hall = null; state.mine = null;
+      toast('注册成功，你的接单号是 ' + r.code);
+      render();
+      refresh(true);
+    } else {
+      btn.disabled = false;
+      btn.textContent = '注册并进入';
+      authFail(r && r.reason);
+    }
+  }).catch(function(){
+    btn.disabled = false;
+    btn.textContent = '注册并进入';
+    toast('连不上服务器，检查网络');
+  });
 }
 
 function renderHall(){
@@ -348,8 +445,8 @@ function renderPost(){
   h += '<p class="label">需要什么帮助</p><textarea id="fNeed" maxlength="200" placeholder="写清楚需求，接单的人更容易看懂"></textarea>';
   h += '<p class="label">联系方式</p><input id="fContact" maxlength="40" placeholder="QQ / 微信 / 游戏内 ID">';
   h += '<p class="label">指定打手 <span>（选填，填了就只有他能抢）</span></p>';
-  h += '<input id="fVip" maxlength="8" placeholder="打手的 6 位接单号，例如 ' + MYCODE + '">';
-  h += '<p class="note">我的接单号是 ' + MYCODE + '，可以把这句话发给打手，让他去「我的」复制自己的号给你。<br>不填接单号就是公开单，谁先过滑块谁抢到。</p>';
+  h += '<input id="fVip" maxlength="8" placeholder="打手的接单号" style="text-transform:uppercase">';
+  h += '<p class="note">你的接单号是 ' + MYCODE + '，可以让打手去「我的」把自己的号发给你。<br>不填接单号就是公开单，谁先过滑块谁抢到。</p>';
   h += '<button class="btn" data-act="publish" style="margin-top:16px">免费发布点单</button>';
   $('#view').innerHTML = h;
   $('#view').scrollTop = 0;
@@ -360,7 +457,7 @@ function renderMine(){
   var taken = list.filter(function(o){ return o.takenByMe; });
   var posted = list.filter(function(o){ return o.mine; });
   var h = '<p class="sect">我的接单号</p>';
-  h += '<div class="idcard"><div class="k"><small>发单时把这 6 位填进「指定打手」，就只有你能抢</small><b>' + MYCODE + '</b></div>';
+  h += '<div class="idcard"><div class="k"><small>' + esc(AUTH.nick) + ' · 发单时填进「指定打手」就只有你能抢</small><b>' + MYCODE + '</b></div>';
   h += '<button class="mini" data-act="copyid">复制</button>';
   h += '<button class="mini" data-act="taker" data-code="' + MYCODE + '" style="margin-left:6px">我的主页</button></div>';
 
@@ -395,6 +492,7 @@ function renderMine(){
     }
   }
   h += '<button class="linkbtn" data-act="reload">刷新数据</button>';
+  h += '<button class="linkbtn" data-act="logout" style="margin-top:0;color:#FF5C6C">退出登录</button>';
   $('#view').innerHTML = h;
   $('#view').scrollTop = 0;
 }
@@ -761,6 +859,10 @@ document.addEventListener('click', function(e){
   var el = e.target.closest('[data-act]');
   if (el) {
     var act = el.getAttribute('data-act');
+    if (act === 'login') { doLogin(el); return; }
+    else if (act === 'signup') { doSignup(el); return; }
+    else if (act === 'authmode') { renderAuth(el.getAttribute('data-mode')); return; }
+    else if (act === 'logout') { setAuth(null); state.hall = null; state.mine = null; renderAuth('login'); return; }
     if (act === 'filter') { state.filter = parseInt(el.getAttribute('data-g'), 10); render(); }
     else if (act === 'game') { state.postGame = parseInt(el.getAttribute('data-g'), 10); renderPost(); }
     else if (act === 'grab') {
@@ -799,7 +901,7 @@ function publish(btn){
   if (!nick) { toast('先填一下游戏昵称'); return; }
   if (!num) { toast('填一下' + numberLabel(state.postGame)); return; }
   if (need.length < 4) { toast('需求写详细一点，至少 4 个字'); return; }
-  if (vip && vip.length < 6) { toast('打手接单号是 6 位'); return; }
+  if (vip && vip.length < 4) { toast('打手接单号至少 4 位'); return; }
   if (vip === MYCODE) { toast('不能指定自己'); return; }
   btn.disabled = true;
   btn.textContent = '正在发布…';
