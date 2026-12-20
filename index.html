@@ -310,7 +310,7 @@ function cardHtml(o){
   h += '<p class="meta">发布者 · ' + esc(o.nick) + (reserved && !forMe ? ' · 这单只给指定打手' : '') + '</p>';
   h += '<div class="num"><span style="color:#6F8390">' + numberLabel(o.game) + '</span>';
   h += '<b class="' + (unlocked ? 'open' : 'lock') + '">' + (unlocked ? esc(o.number) : '•••••• 抢单后可见') + '</b></div>';
-  if (o.status === 0) {
+  if (o.status !== 1) {
     if (forMe) h += '<button class="btn" data-act="grab" data-id="' + o.id + '">立即抢单</button>';
     else h += '<button class="btn" disabled>指定给其他打手，你抢不了</button>';
   } else {
