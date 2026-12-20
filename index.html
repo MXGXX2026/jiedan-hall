@@ -48,10 +48,12 @@ nav button.on{color:var(--accent);background:rgba(46,230,168,.08);font-weight:70
   margin-top:12px;padding:16px;border-radius:18px;border:1px solid var(--line);
   background:linear-gradient(160deg,#1A242C,#121A21);
 }
-.card .top{display:flex;align-items:center;gap:8px}
+.card.vip{border-color:rgba(255,201,60,.28);background:linear-gradient(160deg,#241F14,#121A21)}
+.card .top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .tag{font-size:11px;font-weight:700;padding:4px 9px;border-radius:8px}
 .tag.egg{color:var(--yellow);background:rgba(255,201,60,.12)}
 .tag.mc{color:var(--accent);background:rgba(46,230,168,.12)}
+.tag.vip{color:#FFD98A;background:rgba(255,201,60,.14);border:1px solid rgba(255,201,60,.3)}
 .time{margin-left:auto;font-size:11px;color:var(--dim2)}
 .need{margin:10px 0 0;font-size:15.5px;line-height:1.55;font-weight:600}
 .meta{margin-top:8px;font-size:12px;color:#7B8F9C;line-height:1.5}
@@ -69,6 +71,7 @@ nav button.on{color:var(--accent);background:rgba(46,230,168,.08);font-weight:70
   box-shadow:0 8px 24px -12px rgba(46,230,168,.9);transition:.15s;
 }
 .btn:active{transform:scale(.985)}
+.btn[disabled]{background:#1B2731;color:#5E7280;box-shadow:none;cursor:not-allowed}
 .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,.16);color:var(--dim);box-shadow:none;font-weight:500;font-size:13.5px;padding:12px}
 .mini{
   font-size:12.5px;color:var(--accent);font-weight:700;padding:7px 12px;border-radius:10px;
@@ -80,6 +83,7 @@ nav button.on{color:var(--accent);background:rgba(46,230,168,.08);font-weight:70
   background:rgba(46,230,168,.08);color:var(--accent);font-size:12px;margin-top:6px;
 }
 .label{margin:18px 0 0;font-size:12px;font-weight:700;color:#8FA3B0}
+.label span{font-weight:400;color:#5E7280}
 input,textarea{
   width:100%;margin-top:8px;padding:13px 14px;border-radius:13px;font-family:inherit;font-size:15px;
   background:#161F26;border:1px solid rgba(46,230,168,.16);color:var(--text);outline:none;
@@ -100,6 +104,13 @@ textarea{min-height:104px;resize:none;line-height:1.55}
 }
 .sect{margin:22px 0 0;font-size:12px;font-weight:700;color:#8FA3B0}
 .linkbtn{display:block;width:100%;margin-top:26px;padding:12px;border:0;background:transparent;color:var(--dim2);font-size:12.5px;font-family:inherit;cursor:pointer}
+.idcard{
+  margin-top:10px;padding:14px;border-radius:16px;border:1px solid rgba(46,230,168,.22);
+  background:linear-gradient(160deg,#132027,#0D141A);display:flex;align-items:center;gap:12px;
+}
+.idcard .k{flex:1}
+.idcard .k small{display:block;font-size:11px;color:var(--dim2)}
+.idcard .k b{display:block;margin-top:5px;font-size:22px;letter-spacing:3px;color:var(--accent);font-family:ui-monospace,Menlo,monospace}
 .mask{
   position:fixed;inset:0;background:rgba(0,0,0,.72);backdrop-filter:blur(3px);
   display:none;align-items:center;justify-content:center;padding:22px;z-index:50;
@@ -140,6 +151,7 @@ textarea{min-height:104px;resize:none;line-height:1.55}
 .capMsg.good{color:var(--accent)}
 .okHead{display:flex;align-items:center;gap:12px}
 .okDot{width:44px;height:44px;border-radius:22px;background:var(--accent);color:#06231A;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700;flex:0 0 auto}
+.badDot{width:44px;height:44px;border-radius:22px;background:rgba(255,92,108,.16);color:var(--red);display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700;flex:0 0 auto}
 .row{display:flex;align-items:center;gap:10px;margin-top:8px;padding:12px;border-radius:12px;background:#0F171E}
 .row .k{flex:1;min-width:0}
 .row .k small{display:block;font-size:11px;color:var(--dim2)}
@@ -178,11 +190,13 @@ var TOKEN = (function(){
   var t = null;
   try { t = localStorage.getItem('jiedan_uid'); } catch (e) {}
   if (!t) {
-    t = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'u' + Date.now() + Math.random().toString(36).slice(2, 8);
+    t = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'u' + Date.now() + Math.random().toString(36).slice(2, 10);
     try { localStorage.setItem('jiedan_uid', t); } catch (e) {}
   }
   return t;
 })();
+
+var MYCODE = TOKEN.replace(/-/g, '').slice(0, 6).toUpperCase();
 
 var state = { tab: 0, filter: -1, postGame: 0, hall: null, mine: null, online: false, busy: false };
 
@@ -202,7 +216,7 @@ function rpc(fn, body){
 function refresh(silent){
   if (state.busy) return;
   state.busy = true;
-  Promise.all([rpc('jiedan_list'), rpc('jiedan_mine', { p_token: TOKEN })])
+  Promise.all([rpc('jiedan_list', { p_token: TOKEN }), rpc('jiedan_mine', { p_token: TOKEN })])
     .then(function(res){
       state.hall = res[0] || [];
       state.mine = res[1] || [];
@@ -210,7 +224,7 @@ function refresh(silent){
       state.busy = false;
       render();
     })
-    .catch(function(err){
+    .catch(function(){
       state.online = false;
       state.busy = false;
       if (state.hall === null) state.hall = [];
@@ -227,14 +241,14 @@ function esc(s){
     return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
   });
 }
-function ts(s){ return s ? new Date(s).getTime() : Date.now(); }
 function timeAgo(s){
-  var t = ts(s), d = Date.now() - t;
+  if (!s) return '刚刚';
+  var d = Date.now() - new Date(s).getTime();
   if (d < 0) d = 0;
   if (d < 60000) return '刚刚';
   if (d < 3600000) return Math.floor(d/60000) + ' 分钟前';
   if (d < 86400000) return Math.floor(d/3600000) + ' 小时前';
-  var dt = new Date(t);
+  var dt = new Date(s);
   return (dt.getMonth()+1) + '-' + dt.getDate() + ' ' + String(dt.getHours()).padStart(2,'0') + ':' + String(dt.getMinutes()).padStart(2,'0');
 }
 function toast(msg){
@@ -247,7 +261,7 @@ function toast(msg){
 
 function render(){
   var titles = ['接单大厅','免费点单','我的'];
-  var subs = ['点单免费 · 抢单先到先得','发布需求完全免费，不涉及任何金额','我抢到的单和我发布的单'];
+  var subs = ['点单免费 · 抢单先到先得 · 可指定打手','发布需求完全免费，不涉及任何金额','我的接单号 · 我抢到的 · 我发布的'];
   $('#hTitle').textContent = titles[state.tab];
   $('#hSub').textContent = subs[state.tab];
   var dot = $('#dot');
@@ -265,8 +279,8 @@ function renderHall(){
   var v = $('#view');
   var all = state.hall || [];
   var pending = all.filter(function(o){ return state.filter === -1 || o.game === state.filter; });
-  var chips = '';
   var names = ['全部','蛋仔派对','我的世界'];
+  var chips = '';
   for (var i = 0; i < 3; i++) {
     chips += '<button class="chip ' + (state.filter === i-1 ? 'on':'') + '" data-act="filter" data-g="' + (i-1) + '">' + names[i] + '</button>';
   }
@@ -286,15 +300,19 @@ function cardHtml(o){
   var egg = o.game === EGG;
   var mineRow = state.mine && state.mine.filter(function(m){ return m.id === o.id; })[0];
   var unlocked = !!(mineRow && mineRow.takenByMe);
-  var h = '<div class="card">';
+  var reserved = !!o.reserved;
+  var forMe = o.for_me !== false;
+  var h = '<div class="card' + (reserved ? ' vip' : '') + '">';
   h += '<div class="top"><span class="tag ' + (egg ? 'egg' : 'mc') + '">' + gameName(o.game) + '</span>';
+  if (reserved) h += '<span class="tag vip">' + (forMe ? '指定给我' : '指定打手') + '</span>';
   h += '<span class="time">' + timeAgo(o.created_at) + '</span></div>';
   h += '<p class="need">' + esc(o.need) + '</p>';
-  h += '<p class="meta">发布者 · ' + esc(o.nick) + '</p>';
+  h += '<p class="meta">发布者 · ' + esc(o.nick) + (reserved && !forMe ? ' · 这单只给指定打手' : '') + '</p>';
   h += '<div class="num"><span style="color:#6F8390">' + numberLabel(o.game) + '</span>';
   h += '<b class="' + (unlocked ? 'open' : 'lock') + '">' + (unlocked ? esc(o.number) : '•••••• 抢单后可见') + '</b></div>';
   if (o.status === 0) {
-    h += '<button class="btn" data-act="grab" data-id="' + o.id + '">立即抢单</button>';
+    if (forMe) h += '<button class="btn" data-act="grab" data-id="' + o.id + '">立即抢单</button>';
+    else h += '<button class="btn" disabled>指定给其他打手，你抢不了</button>';
   } else {
     h += '<div class="foot"><span style="color:#2EE6A8">已抢到 · 可联系对方</span>';
     h += '<button class="mini" style="margin-left:auto" data-act="copycard" data-id="' + o.id + '">复制对方信息</button></div>';
@@ -314,7 +332,9 @@ function renderPost(){
   h += '<input id="fNum" maxlength="32" inputmode="' + (g===EGG ? 'numeric' : 'text') + '" placeholder="' + (g===EGG ? '例如：312904786' : '例如：MineKing_07') + '">';
   h += '<p class="label">需要什么帮助</p><textarea id="fNeed" maxlength="200" placeholder="写清楚需求，接单的人更容易看懂"></textarea>';
   h += '<p class="label">联系方式</p><input id="fContact" maxlength="40" placeholder="QQ / 微信 / 游戏内 ID">';
-  h += '<p class="note">抢单成功后，接单方才能看到你的编号和联系方式；未抢单的人查接口也拿不到。</p>';
+  h += '<p class="label">指定打手 <span>（选填，填了就只有他能抢）</span></p>';
+  h += '<input id="fVip" maxlength="8" placeholder="打手的 6 位接单号，例如 ' + MYCODE + '">';
+  h += '<p class="note">我的接单号是 ' + MYCODE + '，可以把这句话发给打手，让他去「我的」复制自己的号给你。<br>不填接单号就是公开单，谁先过滑块谁抢到。</p>';
   h += '<button class="btn" data-act="publish" style="margin-top:16px">免费发布点单</button>';
   $('#view').innerHTML = h;
   $('#view').scrollTop = 0;
@@ -324,7 +344,11 @@ function renderMine(){
   var list = state.mine || [];
   var taken = list.filter(function(o){ return o.takenByMe; });
   var posted = list.filter(function(o){ return o.mine; });
-  var h = '<p class="sect">我抢到的单 (' + taken.length + ')</p>';
+  var h = '<p class="sect">我的接单号</p>';
+  h += '<div class="idcard"><div class="k"><small>发单时把这 6 位填进「指定打手」，就只有你能抢</small><b>' + MYCODE + '</b></div>';
+  h += '<button class="mini" data-act="copyid">复制</button></div>';
+
+  h += '<p class="sect">我抢到的单 (' + taken.length + ')</p>';
   if (!taken.length) h += '<div class="empty">还没抢到单，去大厅碰碰手速</div>';
   else for (var i = 0; i < taken.length; i++) h += cardHtml(taken[i]);
 
@@ -333,11 +357,15 @@ function renderMine(){
   else {
     for (var j = 0; j < posted.length; j++) {
       var o = posted[j];
-      var st = o.status === 0 ? '等待抢单' : (o.takenByMe ? '已被自己接' : '已被接走');
+      var st = o.status === 0 ? (o.reserved ? '等待指定打手 ' + esc(o.designated) : '等待抢单') : '已被人接走';
+      var color = o.status === 0 ? '#FFC93C' : '#2EE6A8';
       h += '<div class="card"><div class="top"><span class="tag ' + (o.game===EGG?'egg':'mc') + '">' + gameName(o.game) + '</span>';
-      h += '<span class="time" style="color:' + (o.status===0 ? '#FFC93C':'#2EE6A8') + '">' + st + '</span></div>';
+      if (o.reserved) h += '<span class="tag vip">指定</span>';
+      h += '<span class="time" style="color:' + color + '">' + st + '</span></div>';
       h += '<p class="need">' + esc(o.need) + '</p>';
-      h += '<p class="meta">' + esc(o.nick) + ' · ' + numberLabel(o.game) + ' ' + esc(o.number) + (o.contact ? ' · ' + esc(o.contact) : '') + '</p></div>';
+      h += '<p class="meta">' + esc(o.nick) + ' · ' + numberLabel(o.game) + ' ' + esc(o.number) + (o.contact ? ' · ' + esc(o.contact) : '') + '</p>';
+      if (o.status === 1) h += '<p class="meta">接单人接单号 · ' + esc(o.taker || '未记录') + '</p>';
+      h += '</div>';
     }
   }
   h += '<button class="linkbtn" data-act="reload">刷新数据</button>';
@@ -401,22 +429,38 @@ function paintArt(c, w, h){
   }
 }
 
-function openCaptcha(order){
+function grab(o){
+  var mineRow = (state.mine || []).filter(function(m){ return m.mine && m.id === o.id; })[0];
+  if (mineRow) { toast('这是你自己发的单'); return; }
+  openMask(
+    '<div class="capHead"><div><h2>正在取验证</h2><p class="sub">向服务器申请一次性验证题…</p></div></div>' +
+    '<p class="capMsg" id="capMsg">请稍候</p>'
+  );
+  rpc('jiedan_challenge', { p_token: TOKEN }).then(function(ch){
+    if (!ch || !ch.ok) { toast('验证题获取失败，稍后再试'); closeMask(); return; }
+    openCaptcha(o, ch);
+  }).catch(function(){
+    toast('验证题获取失败，检查网络');
+    closeMask();
+  });
+}
+
+function openCaptcha(order, ch){
   var title = order.need.length > 16 ? order.need.slice(0, 16) + '…' : order.need;
   openMask(
-    '<div class="capHead"><div><h2>安全验证</h2><p class="sub">拖动拼图滑块，验证你是真人</p></div><span class="badge">防脚本</span></div>' +
+    '<div class="capHead"><div><h2>安全验证</h2><p class="sub">拖动拼图滑块，验证你是真人</p></div><span class="badge">服务端校验</span></div>' +
     '<p class="capTarget">目标单：' + esc(title) + '</p>' +
     '<div class="capBox"><canvas id="capCv"></canvas></div>' +
     '<div class="capTrack" id="capTrack"><div class="capFill" id="capFill"></div>' +
     '<span class="capHint" id="capHint">拖动滑块完成拼图</span>' +
     '<div class="capKnob" id="capKnob">→</div></div>' +
-    '<p class="capMsg" id="capMsg">缺口位置每次随机，脚本无法稳定通过</p>' +
+    '<p class="capMsg" id="capMsg">缺口位置由服务器随机下发，一次性有效</p>' +
     '<button class="btn ghost" data-act="capcancel" style="margin-top:16px">取消</button>'
   );
-  setupCaptcha(order);
+  setupCaptcha(order, ch);
 }
 
-function setupCaptcha(order){
+function setupCaptcha(order, ch){
   var cv = $('#capCv');
   var box = cv.parentElement;
   var W = box.clientWidth;
@@ -439,7 +483,7 @@ function setupCaptcha(order){
   var pad = 8;
   var piece = 38;
   var range = W - pad * 2 - piece;
-  var gapRatio = 0.16 + Math.random() * 0.68;
+  var gapRatio = Number(ch.gap);
   var progress = 0;
   var gapY = (H - piece) / 2;
   var dragging = false;
@@ -496,40 +540,55 @@ function setupCaptcha(order){
     setTimeout(function(){
       knob.style.transition = '';
       fill.style.transition = '';
-      if (!passed) { gapRatio = 0.16 + Math.random() * 0.68; draw(); }
     }, 230);
   }
 
-  function fail(text){
+  function locked(text){
     fails++;
     msg.textContent = text;
     msg.className = 'capMsg bad';
     hint.classList.remove('hide');
     if (fails >= 3) {
-      msg.textContent = '操作过于频繁，请稍候 5 秒';
       track.style.opacity = '.45';
-      setTimeout(function(){ track.style.opacity = ''; fails = 0; }, 5000);
+      msg.textContent = '失败次数过多，请稍候 5 秒再试';
+      setTimeout(function(){
+        track.style.opacity = '';
+        fails = 0;
+        grab(order);
+      }, 5000);
+    } else {
+      resetKnob();
+      if (text.indexOf('服务器') === 0) setTimeout(function(){ grab(order); }, 600);
     }
-    resetKnob();
   }
 
   function judge(){
     var cost = Date.now() - downAt;
     if (passed) return;
-    if (cost < 260) { fail('滑动过快，疑似脚本抢单'); return; }
-    if (moves < 5) { fail('轨迹异常（瞬间跳位），请手动滑动'); return; }
-    if (Math.abs(progress - gapRatio) <= 0.035) {
-      passed = true;
-      knob.classList.add('ok');
-      knob.textContent = '✓';
-      hint.classList.add('hide');
-      msg.className = 'capMsg good';
-      msg.textContent = '验证通过，正在抢单…';
-      draw();
-      setTimeout(function(){ grabOrder(order); }, 420);
-    } else {
-      fail('拼图未对齐，请重新拖动');
-    }
+    if (cost < 260) { locked('滑动过快，疑似脚本抢单'); return; }
+    if (moves < 6) { locked('轨迹异常（瞬间跳位），请手动滑动'); return; }
+    passed = true;
+    knob.classList.add('ok');
+    knob.textContent = '✓';
+    hint.classList.add('hide');
+    msg.className = 'capMsg good';
+    msg.textContent = '正在向服务器提交…';
+    draw();
+    rpc('jiedan_claim', {
+      p_id: order.id, p_token: TOKEN, p_taker: MYCODE,
+      p_challenge: ch.challenge, p_x: Number(progress.toFixed(4)), p_moves: moves, p_ms: cost
+    }).then(function(res){
+      closeMask();
+      if (res && res.ok) { showSuccess(res.order); }
+      else if (res && res.reason === 'lost') { showLost(); }
+      else if (res && res.reason === 'reserved') { showReserved(); }
+      else if (res && res.reason === 'own') { toast('这是你自己发的单'); }
+      else { toast('验证没通过，再来一次'); }
+      refresh(true);
+    }).catch(function(){
+      closeMask();
+      toast('提交失败，检查网络后重试');
+    });
   }
 
   knob.addEventListener('pointerdown', function(e){
@@ -563,17 +622,6 @@ function setupCaptcha(order){
   setProgress(0);
 }
 
-function grabOrder(order){
-  closeMask();
-  rpc('jiedan_claim', { p_id: order.id, p_token: TOKEN, p_taker: '玩家' })
-    .then(function(row){
-      if (row && row.id) { showSuccess(row); }
-      else { showLost(); }
-      refresh(true);
-    })
-    .catch(function(){ toast('抢单请求失败，请重试'); });
-}
-
 function infoRow(k, v, copyable){
   var h = '<div class="row"><div class="k"><small>' + esc(k) + '</small><div>' + esc(v) + '</div></div>';
   if (copyable) h += '<button class="mini" data-act="copyone" data-v="' + esc(v) + '">复制</button>';
@@ -601,8 +649,17 @@ function showSuccess(o){
 
 function showLost(){
   openMask(
-    '<h2>手慢了</h2><p class="sub" style="line-height:1.65;margin-top:10px">这一单刚刚被别人抢先接走，服务器是原子操作，谁先抢到算谁的。</p>' +
+    '<div class="okHead"><div class="badDot">!</div><div><h2>手慢了</h2><p class="sub">这一单刚被别人接走</p></div></div>' +
+    '<p class="note">服务器是原子操作，同一单只会有一个接单人，谁先提交算谁的。</p>' +
     '<button class="btn" data-act="maskclose" style="margin-top:18px">去抢下一单</button>'
+  );
+}
+
+function showReserved(){
+  openMask(
+    '<div class="okHead"><div class="badDot">!</div><div><h2>这是指定单</h2><p class="sub">发布者只指定了某位打手</p></div></div>' +
+    '<p class="note">你的接单号是 ' + MYCODE + '，这一单不是给你的。想接单可以让对方发单时填你的接单号。</p>' +
+    '<button class="btn" data-act="maskclose" style="margin-top:18px">知道了</button>'
   );
 }
 
@@ -639,16 +696,14 @@ document.addEventListener('click', function(e){
     else if (act === 'game') { state.postGame = parseInt(el.getAttribute('data-g'), 10); renderPost(); }
     else if (act === 'grab') {
       var o = findOrder(el.getAttribute('data-id'));
-      if (!o) return;
-      var mineRow = (state.mine || []).filter(function(m){ return m.mine && m.id === o.id; })[0];
-      if (mineRow) { toast('这是你自己发的单'); return; }
-      openCaptcha(o);
+      if (o) grab(o);
     }
     else if (act === 'capcancel') { closeMask(); }
     else if (act === 'maskclose') { closeMask(); }
     else if (act === 'copyone') { copy(el.getAttribute('data-v')); }
     else if (act === 'copyall') { if (window.__lastClaim) copy(fullText(window.__lastClaim)); }
     else if (act === 'copycard') { var o3 = findOrder(el.getAttribute('data-id')); if (o3) copy(fullText(o3)); }
+    else if (act === 'copyid') { copy(MYCODE); }
     else if (act === 'publish') publish(el);
     else if (act === 'reload') { state.hall = null; state.mine = null; render(); refresh(); }
     return;
@@ -669,16 +724,19 @@ function publish(btn){
   var num = (($('#fNum') || {}).value || '').trim();
   var need = (($('#fNeed') || {}).value || '').trim();
   var contact = (($('#fContact') || {}).value || '').trim();
+  var vip = (($('#fVip') || {}).value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (!nick) { toast('先填一下游戏昵称'); return; }
   if (!num) { toast(state.postGame === EGG ? '填一下蛋仔数字编号' : '填一下 MC 编号或 MC 名'); return; }
   if (need.length < 4) { toast('需求写详细一点，至少 4 个字'); return; }
+  if (vip && vip.length < 6) { toast('打手接单号是 6 位'); return; }
+  if (vip === MYCODE) { toast('不能指定自己'); return; }
   btn.disabled = true;
   btn.textContent = '正在发布…';
   rpc('jiedan_post', {
     p_token: TOKEN, p_game: state.postGame, p_nick: nick,
-    p_number: num, p_need: need, p_contact: contact
+    p_number: num, p_need: need, p_contact: contact, p_designated: vip
   }).then(function(){
-    toast('发布成功，完全免费');
+    toast(vip ? '已发布，只有 ' + vip + ' 能抢' : '发布成功，完全免费');
     state.tab = 0;
     state.filter = -1;
     state.hall = null;
