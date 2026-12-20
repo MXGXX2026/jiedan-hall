@@ -53,6 +53,7 @@ nav button.on{color:var(--accent);background:rgba(46,230,168,.08);font-weight:70
 .tag{font-size:11px;font-weight:700;padding:4px 9px;border-radius:8px}
 .tag.egg{color:var(--yellow);background:rgba(255,201,60,.12)}
 .tag.mc{color:var(--accent);background:rgba(46,230,168,.12)}
+.tag.mini{color:#7FB7FF;background:rgba(127,183,255,.14)}
 .tag.vip{color:#FFD98A;background:rgba(255,201,60,.14);border:1px solid rgba(255,201,60,.3)}
 .time{margin-left:auto;font-size:11px;color:var(--dim2)}
 .need{margin:10px 0 0;font-size:15.5px;line-height:1.55;font-weight:600}
@@ -156,6 +157,18 @@ textarea{min-height:104px;resize:none;line-height:1.55}
 .row .k{flex:1;min-width:0}
 .row .k small{display:block;font-size:11px;color:var(--dim2)}
 .row .k div{font-size:14px;font-weight:700;margin-top:3px;word-break:break-all;line-height:1.45}
+.stars{display:flex;gap:8px;margin-top:10px}
+.star{
+  flex:1;padding:9px 0;border-radius:10px;border:1px solid rgba(255,201,60,.3);
+  background:rgba(255,201,60,.08);color:var(--yellow);font-size:16px;font-family:inherit;cursor:pointer;
+}
+.star:active{background:rgba(255,201,60,.22)}
+.takerTop{display:flex;align-items:center;gap:12px;margin-top:10px;padding:14px;border-radius:14px;background:#0F171E}
+.takerTop b{font-size:20px;letter-spacing:3px;color:var(--accent);font-family:ui-monospace,Menlo,monospace}
+.takerTop .st{font-size:13px;color:var(--yellow);margin-left:auto;text-align:right}
+.takerRow{display:flex;gap:8px;align-items:center;margin-top:8px;padding:11px 12px;border-radius:11px;background:#0F171E;font-size:12.5px;color:#93A7B4}
+.takerRow .tg{font-size:11px;font-weight:700;padding:3px 8px;border-radius:7px;flex:0 0 auto}
+.takerRow .nd{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#D9E6EE}
 .toast{
   position:fixed;left:50%;bottom:88px;transform:translate(-50%,12px);opacity:0;pointer-events:none;
   background:rgba(30,42,51,.96);border:1px solid var(--line);color:var(--text);font-size:13px;
@@ -184,7 +197,7 @@ textarea{min-height:104px;resize:none;line-height:1.55}
 <script>
 var SB_URL = 'https://adgoqwlvvavtdnezzwpy.supabase.co';
 var SB_KEY = 'sb_publishable_pqlbcR7Gq-Mxlg3wd7MZFg_ycfBQMAX';
-var EGG = 0, MC = 1;
+var EGG = 0, MC = 1, MINI = 2;
 
 var TOKEN = (function(){
   var t = null;
@@ -234,8 +247,9 @@ function refresh(silent){
     });
 }
 
-function gameName(g){ return g === EGG ? '蛋仔派对' : '我的世界'; }
-function numberLabel(g){ return g === EGG ? '蛋仔数字编号' : 'MC 编号 / MC 名'; }
+function gameName(g){ return g === EGG ? '蛋仔派对' : (g === MINI ? '迷你世界' : '我的世界'); }
+function numberLabel(g){ return g === EGG ? '蛋仔数字编号' : (g === MINI ? '迷你号 / 迷你名' : 'MC 编号 / MC 名'); }
+function gameTagClass(g){ return g === EGG ? 'egg' : (g === MINI ? 'mini' : 'mc'); }
 function esc(s){
   return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
     return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
@@ -279,9 +293,9 @@ function renderHall(){
   var v = $('#view');
   var all = state.hall || [];
   var pending = all.filter(function(o){ return state.filter === -1 || o.game === state.filter; });
-  var names = ['全部','蛋仔派对','我的世界'];
+  var names = ['全部','蛋仔派对','我的世界','迷你世界'];
   var chips = '';
-  for (var i = 0; i < 3; i++) {
+  for (var i = 0; i < 4; i++) {
     chips += '<button class="chip ' + (state.filter === i-1 ? 'on':'') + '" data-act="filter" data-g="' + (i-1) + '">' + names[i] + '</button>';
   }
   var html = '<div class="chips">' + chips + '</div><p class="count">待接单 ' + pending.length + ' 个</p>';
@@ -303,7 +317,7 @@ function cardHtml(o){
   var reserved = !!o.reserved;
   var forMe = o.for_me !== false;
   var h = '<div class="card' + (reserved ? ' vip' : '') + '">';
-  h += '<div class="top"><span class="tag ' + (egg ? 'egg' : 'mc') + '">' + gameName(o.game) + '</span>';
+  h += '<div class="top"><span class="tag ' + gameTagClass(o.game) + '">' + gameName(o.game) + '</span>';
   if (reserved) h += '<span class="tag vip">' + (forMe ? '指定给我' : '指定打手') + '</span>';
   h += '<span class="time">' + timeAgo(o.created_at) + '</span></div>';
   h += '<p class="need">' + esc(o.need) + '</p>';
@@ -326,10 +340,11 @@ function renderPost(){
   var h = '<div class="banner">全程免费 · 不收费、不打赏、不转账</div>';
   h += '<p class="label">选择游戏</p><div class="games">';
   h += '<button data-act="game" data-g="0" class="' + (g===0?'on':'') + '">蛋仔派对</button>';
-  h += '<button data-act="game" data-g="1" class="' + (g===1?'on':'') + '">我的世界</button></div>';
+  h += '<button data-act="game" data-g="1" class="' + (g===1?'on':'') + '">我的世界</button>';
+  h += '<button data-act="game" data-g="2" class="' + (g===2?'on':'') + '">迷你世界</button></div>';
   h += '<p class="label">你的游戏昵称</p><input id="fNick" maxlength="20" placeholder="例如：蛋仔小北">';
-  h += '<p class="label">' + (g===EGG ? '蛋仔数字编号' : 'MC 编号 / MC 名') + '</p>';
-  h += '<input id="fNum" maxlength="32" inputmode="' + (g===EGG ? 'numeric' : 'text') + '" placeholder="' + (g===EGG ? '例如：312904786' : '例如：MineKing_07') + '">';
+  h += '<p class="label">' + numberLabel(g) + '</p>';
+  h += '<input id="fNum" maxlength="32" inputmode="' + (g===EGG ? 'numeric' : 'text') + '" placeholder="' + (g===EGG ? '例如：312904786' : (g===MINI ? '例如：mini_5201' : '例如：MineKing_07')) + '">';
   h += '<p class="label">需要什么帮助</p><textarea id="fNeed" maxlength="200" placeholder="写清楚需求，接单的人更容易看懂"></textarea>';
   h += '<p class="label">联系方式</p><input id="fContact" maxlength="40" placeholder="QQ / 微信 / 游戏内 ID">';
   h += '<p class="label">指定打手 <span>（选填，填了就只有他能抢）</span></p>';
@@ -346,7 +361,8 @@ function renderMine(){
   var posted = list.filter(function(o){ return o.mine; });
   var h = '<p class="sect">我的接单号</p>';
   h += '<div class="idcard"><div class="k"><small>发单时把这 6 位填进「指定打手」，就只有你能抢</small><b>' + MYCODE + '</b></div>';
-  h += '<button class="mini" data-act="copyid">复制</button></div>';
+  h += '<button class="mini" data-act="copyid">复制</button>';
+  h += '<button class="mini" data-act="taker" data-code="' + MYCODE + '" style="margin-left:6px">我的主页</button></div>';
 
   h += '<p class="sect">我抢到的单 (' + taken.length + ')</p>';
   if (!taken.length) h += '<div class="empty">还没抢到单，去大厅碰碰手速</div>';
@@ -359,12 +375,22 @@ function renderMine(){
       var o = posted[j];
       var st = o.status === 0 ? (o.reserved ? '等待指定打手 ' + esc(o.designated) : '等待抢单') : '已被人接走';
       var color = o.status === 0 ? '#FFC93C' : '#2EE6A8';
-      h += '<div class="card"><div class="top"><span class="tag ' + (o.game===EGG?'egg':'mc') + '">' + gameName(o.game) + '</span>';
+      h += '<div class="card"><div class="top"><span class="tag ' + gameTagClass(o.game) + '">' + gameName(o.game) + '</span>';
       if (o.reserved) h += '<span class="tag vip">指定</span>';
       h += '<span class="time" style="color:' + color + '">' + st + '</span></div>';
       h += '<p class="need">' + esc(o.need) + '</p>';
       h += '<p class="meta">' + esc(o.nick) + ' · ' + numberLabel(o.game) + ' ' + esc(o.number) + (o.contact ? ' · ' + esc(o.contact) : '') + '</p>';
-      if (o.status === 1) h += '<p class="meta">接单人接单号 · ' + esc(o.taker || '未记录') + '</p>';
+      if (o.status === 1) {
+        h += '<div class="num" style="cursor:pointer" data-act="taker" data-code="' + esc(o.taker || '') + '">' +
+             '<span style="color:#6F8390">接单人接单号</span><b class="open" style="margin-left:auto">' + esc(o.taker || '未记录') + ' ›</b></div>';
+        var mineStars = o.my_stars || 0;
+        h += '<p class="meta">' + (mineStars ? '你已评分 ' + mineStars + ' 星' : '给这位打手打个分') + '</p>';
+        if (!mineStars) {
+          h += '<div class="stars">';
+          for (var st = 1; st <= 5; st++) h += '<button class="star" data-act="rate" data-id="' + o.id + '" data-stars="' + st + '">★</button>';
+          h += '</div>';
+        }
+      }
       h += '</div>';
     }
   }
@@ -680,6 +706,49 @@ function fallbackCopy(text, done){
   document.body.removeChild(ta);
 }
 
+function openTaker(code){
+  if (!code) { toast('这单没有记录接单人'); return; }
+  openMask('<h2>打手主页</h2><p class="sub">正在读取接单记录…</p>');
+  rpc('jiedan_taker', { p_code: code }).then(function(d){
+    if (!d || !d.ok) { toast('读取失败'); closeMask(); return; }
+    var h = '<div class="okHead"><div class="okDot">' + (d.code || '').slice(0,1) + '</div><div><h2>打手主页</h2><p class="sub">接单号 · 接过多少单 · 评价</p></div></div>';
+    h += '<div class="takerTop"><div><small style="font-size:11px;color:#6F8390;display:block">接单号</small><b>' + esc(d.code) + '</b></div>';
+    h += '<div class="st">' + (d.ratings ? (d.stars + ' 星 · ' + d.ratings + ' 人评价') : '暂无评价') + '<br><span style="color:#8598A6">已接 ' + d.count + ' 单</span></div></div>';
+    var list = d.recent || [];
+    if (!list.length) h += '<div class="empty">这位打手还没接过单</div>';
+    else {
+      h += '<p class="sect">最近接的单</p>';
+      for (var i = 0; i < list.length; i++) {
+        var r = list[i];
+        var nd = r.need || '';
+        if (nd.length > 18) nd = nd.slice(0, 18) + '…';
+        h += '<div class="takerRow"><span class="tg tag ' + gameTagClass(r.game) + '">' + gameName(r.game) + '</span>' +
+             '<span class="nd">' + esc(nd) + '</span><span>' + timeAgo(r.taken_at) + '</span></div>';
+      }
+    }
+    h += '<button class="btn ghost" data-act="maskclose" style="margin-top:16px">关闭</button>';
+    openMask(h);
+  }).catch(function(){ toast('读取失败，检查网络'); closeMask(); });
+}
+
+function rateOrder(id, stars, btn){
+  if (btn) { btn.disabled = true; btn.textContent = '…'; }
+  rpc('jiedan_rate', { p_token: TOKEN, p_order: id, p_stars: stars }).then(function(r){
+    if (r && r.ok) {
+      toast('已给打手评 ' + stars + ' 星');
+      state.mine = null;
+      render();
+      refresh(true);
+    } else {
+      toast('评分失败，可能这单还没被接');
+      if (btn) { btn.disabled = false; btn.textContent = '★'; }
+    }
+  }).catch(function(){
+    toast('评分失败，检查网络');
+    if (btn) { btn.disabled = false; btn.textContent = '★'; }
+  });
+}
+
 function findOrder(id){
   var pools = [state.hall || [], state.mine || []];
   for (var p = 0; p < pools.length; p++) {
@@ -704,6 +773,8 @@ document.addEventListener('click', function(e){
     else if (act === 'copyall') { if (window.__lastClaim) copy(fullText(window.__lastClaim)); }
     else if (act === 'copycard') { var o3 = findOrder(el.getAttribute('data-id')); if (o3) copy(fullText(o3)); }
     else if (act === 'copyid') { copy(MYCODE); }
+    else if (act === 'taker') { openTaker(el.getAttribute('data-code')); }
+    else if (act === 'rate') { rateOrder(el.getAttribute('data-id'), parseInt(el.getAttribute('data-stars'), 10), el); }
     else if (act === 'publish') publish(el);
     else if (act === 'reload') { state.hall = null; state.mine = null; render(); refresh(); }
     return;
@@ -726,7 +797,7 @@ function publish(btn){
   var contact = (($('#fContact') || {}).value || '').trim();
   var vip = (($('#fVip') || {}).value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (!nick) { toast('先填一下游戏昵称'); return; }
-  if (!num) { toast(state.postGame === EGG ? '填一下蛋仔数字编号' : '填一下 MC 编号或 MC 名'); return; }
+  if (!num) { toast('填一下' + numberLabel(state.postGame)); return; }
   if (need.length < 4) { toast('需求写详细一点，至少 4 个字'); return; }
   if (vip && vip.length < 6) { toast('打手接单号是 6 位'); return; }
   if (vip === MYCODE) { toast('不能指定自己'); return; }
