@@ -19,9 +19,13 @@ body{
   display:flex;justify-content:center;overflow:hidden;
 }
 .app{width:100%;max-width:520px;height:100dvh;display:flex;flex-direction:column;position:relative}
-header{padding:18px 18px 8px}
+header{padding:18px 18px 8px;position:relative}
 header h1{margin:0;font-size:23px;letter-spacing:.5px}
 header p{margin:6px 0 0;font-size:12.5px;color:var(--dim)}
+.dot{position:absolute;right:18px;top:22px;display:flex;align-items:center;gap:5px;font-size:11px;color:var(--dim2)}
+.dot i{width:7px;height:7px;border-radius:4px;background:#6F8390;display:block}
+.dot.on i{background:var(--accent);box-shadow:0 0 8px rgba(46,230,168,.9)}
+.dot.off i{background:var(--red)}
 main{flex:1;overflow-y:auto;padding:0 16px 24px;scrollbar-width:none}
 main::-webkit-scrollbar{display:none}
 nav{
@@ -92,7 +96,7 @@ textarea{min-height:104px;resize:none;line-height:1.55}
 .note{font-size:11.5px;color:var(--dim2);margin-top:14px;line-height:1.6}
 .empty{
   margin-top:10px;padding:22px;border-radius:14px;text-align:center;font-size:12.5px;color:var(--dim2);
-  border:1px dashed rgba(255,255,255,.09);background:rgba(20,29,36,.5);
+  border:1px dashed rgba(255,255,255,.09);background:rgba(20,29,36,.5);line-height:1.7;
 }
 .sect{margin:22px 0 0;font-size:12px;font-weight:700;color:#8FA3B0}
 .linkbtn{display:block;width:100%;margin-top:26px;padding:12px;border:0;background:transparent;color:var(--dim2);font-size:12.5px;font-family:inherit;cursor:pointer}
@@ -104,6 +108,7 @@ textarea{min-height:104px;resize:none;line-height:1.55}
 .sheet{
   width:100%;max-width:400px;border-radius:22px;padding:20px;border:1px solid var(--line);
   background:linear-gradient(160deg,#1A242C,#111920);animation:pop .22s ease-out;
+  max-height:88dvh;overflow-y:auto;
 }
 @keyframes pop{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:none}}
 .sheet h2{margin:0;font-size:17px}
@@ -152,6 +157,7 @@ textarea{min-height:104px;resize:none;line-height:1.55}
   <header>
     <h1 id="hTitle">接单大厅</h1>
     <p id="hSub">点单免费 · 抢单先到先得</p>
+    <div class="dot" id="dot"><i></i><span id="dotText">连接中</span></div>
   </header>
   <main id="view"></main>
   <nav id="nav">
@@ -164,48 +170,54 @@ textarea{min-height:104px;resize:none;line-height:1.55}
 <div class="toast" id="toast"></div>
 
 <script>
-var KEY = 'jiedan_orders_v1';
+var SB_URL = 'https://adgoqwlvvavtdnezzwpy.supabase.co';
+var SB_KEY = 'sb_publishable_pqlbcR7Gq-Mxlg3wd7MZFg_ycfBQMAX';
 var EGG = 0, MC = 1;
-var state = { tab: 0, filter: -1, postGame: 0, orders: [] };
+
+var TOKEN = (function(){
+  var t = null;
+  try { t = localStorage.getItem('jiedan_uid'); } catch (e) {}
+  if (!t) {
+    t = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'u' + Date.now() + Math.random().toString(36).slice(2, 8);
+    try { localStorage.setItem('jiedan_uid', t); } catch (e) {}
+  }
+  return t;
+})();
+
+var state = { tab: 0, filter: -1, postGame: 0, hall: null, mine: null, online: false, busy: false };
 
 function $(s){ return document.querySelector(s); }
 
-function load(){
-  try {
-    var raw = localStorage.getItem(KEY);
-    if (raw) {
-      var arr = JSON.parse(raw);
-      if (Array.isArray(arr) && arr.length) return arr;
-    }
-  } catch (e) {}
-  return null;
-}
-function persist(){ try { localStorage.setItem(KEY, JSON.stringify(state.orders)); } catch (e) {} }
-
-function seed(){
-  var now = Date.now();
-  var list = [
-    { game:EGG, nick:'蛋仔小北', number:'312904786', contact:'QQ：482913', need:'求带过关 第三章「极速追击」，我自己老是掉下去，会玩的大佬来一个', ago:7 },
-    { game:MC, nick:'方块阿哲', number:'MineKing_07', contact:'微信：mineking_07', need:'帮我造一个中世纪城堡外观，风格参考欧洲古堡，材料随意，我有存档', ago:19 },
-    { game:MC, nick:'月光奶糖', number:'Steve_Craft', contact:'QQ：775341', need:'一起双人跑图，能进前十就行，主要想拿活动奖励', ago:33 },
-    { game:EGG, nick:'MC_老陈', number:'700532181', contact:'QQ：130928', need:'帮我搭一个全自动红石甘蔗农场，要求能自动收割和分类', ago:55 },
-    { game:MC, nick:'红石小鹿', number:'RedLamp_233', contact:'微信：redlamp233', need:'求助：生存模式找不到钻石，教一下 1.20 的挖矿技巧和坐标', ago:88 },
-    { game:EGG, nick:'蛋仔皮蛋', number:'205841933', contact:'QQ：663927', need:'帮我做一个资源包，把 UI 改成简洁深色风格，谢谢', ago:126 }
-  ];
-  var out = [];
-  for (var i = 0; i < list.length; i++) {
-    var o = list[i];
-    out.push({
-      id: 'seed_' + i, game: o.game, nick: o.nick, number: o.number, contact: o.contact,
-      need: o.need, time: now - o.ago * 60000, status: 0, mine: false, takenByMe: false, taker: '', takenTime: 0
-    });
-  }
-  out.push({
-    id:'seed_done', game:MC, nick:'白桦林', number:'Birch_Leaf', contact:'QQ：889912',
-    need:'帮忙把出生点传送阵修好，我已经接了这个单', time: now - 40*60000,
-    status:1, mine:false, takenByMe:true, taker:'我', takenTime: now - 30*60000
+function rpc(fn, body){
+  return fetch(SB_URL + '/rest/v1/rpc/' + fn, {
+    method: 'POST',
+    headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body || {})
+  }).then(function(r){
+    if (!r.ok) return r.text().then(function(t){ throw new Error(t || ('HTTP ' + r.status)); });
+    return r.json();
   });
-  return out;
+}
+
+function refresh(silent){
+  if (state.busy) return;
+  state.busy = true;
+  Promise.all([rpc('jiedan_list'), rpc('jiedan_mine', { p_token: TOKEN })])
+    .then(function(res){
+      state.hall = res[0] || [];
+      state.mine = res[1] || [];
+      state.online = true;
+      state.busy = false;
+      render();
+    })
+    .catch(function(err){
+      state.online = false;
+      state.busy = false;
+      if (state.hall === null) state.hall = [];
+      if (state.mine === null) state.mine = [];
+      render();
+      if (!silent) toast('连不上服务器，检查一下网络');
+    });
 }
 
 function gameName(g){ return g === EGG ? '蛋仔派对' : '我的世界'; }
@@ -215,8 +227,10 @@ function esc(s){
     return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
   });
 }
-function timeAgo(t){
-  var d = Date.now() - t;
+function ts(s){ return s ? new Date(s).getTime() : Date.now(); }
+function timeAgo(s){
+  var t = ts(s), d = Date.now() - t;
+  if (d < 0) d = 0;
   if (d < 60000) return '刚刚';
   if (d < 3600000) return Math.floor(d/60000) + ' 分钟前';
   if (d < 86400000) return Math.floor(d/3600000) + ' 小时前';
@@ -228,7 +242,7 @@ function toast(msg){
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout(t._h);
-  t._h = setTimeout(function(){ t.classList.remove('show'); }, 1800);
+  t._h = setTimeout(function(){ t.classList.remove('show'); }, 2000);
 }
 
 function render(){
@@ -236,6 +250,9 @@ function render(){
   var subs = ['点单免费 · 抢单先到先得','发布需求完全免费，不涉及任何金额','我抢到的单和我发布的单'];
   $('#hTitle').textContent = titles[state.tab];
   $('#hSub').textContent = subs[state.tab];
+  var dot = $('#dot');
+  dot.className = 'dot ' + (state.online ? 'on' : (state.hall === null ? '' : 'off'));
+  $('#dotText').textContent = state.online ? '实时同步' : (state.hall === null ? '连接中' : '离线');
   var navs = document.querySelectorAll('#nav button');
   for (var i = 0; i < navs.length; i++) navs[i].classList.toggle('on', i === state.tab);
 
@@ -246,17 +263,18 @@ function render(){
 
 function renderHall(){
   var v = $('#view');
-  var pending = state.orders.filter(function(o){
-    return o.status === 0 && (state.filter === -1 || o.game === state.filter);
-  });
+  var all = state.hall || [];
+  var pending = all.filter(function(o){ return state.filter === -1 || o.game === state.filter; });
   var chips = '';
   var names = ['全部','蛋仔派对','我的世界'];
   for (var i = 0; i < 3; i++) {
     chips += '<button class="chip ' + (state.filter === i-1 ? 'on':'') + '" data-act="filter" data-g="' + (i-1) + '">' + names[i] + '</button>';
   }
   var html = '<div class="chips">' + chips + '</div><p class="count">待接单 ' + pending.length + ' 个</p>';
-  if (!pending.length) {
-    html += '<div class="empty">这一栏暂时没有单<br><span style="color:#5E7280">去「免费点单」发一个，马上有人抢</span></div>';
+  if (state.hall === null) {
+    html += '<div class="empty">正在加载大厅…</div>';
+  } else if (!pending.length) {
+    html += '<div class="empty">这一栏暂时没有单<br>去「免费点单」发一个，马上有人抢</div>';
   } else {
     for (var j = 0; j < pending.length; j++) html += cardHtml(pending[j]);
   }
@@ -266,20 +284,20 @@ function renderHall(){
 
 function cardHtml(o){
   var egg = o.game === EGG;
-  var unlocked = o.status === 1 && o.takenByMe;
+  var mineRow = state.mine && state.mine.filter(function(m){ return m.id === o.id; })[0];
+  var unlocked = !!(mineRow && mineRow.takenByMe);
   var h = '<div class="card">';
   h += '<div class="top"><span class="tag ' + (egg ? 'egg' : 'mc') + '">' + gameName(o.game) + '</span>';
-  h += '<span class="time">' + timeAgo(o.time) + '</span></div>';
+  h += '<span class="time">' + timeAgo(o.created_at) + '</span></div>';
   h += '<p class="need">' + esc(o.need) + '</p>';
-  h += '<p class="meta">发布者 · ' + esc(o.nick) + (o.contact ? '　' + esc(o.contact) : '') + '</p>';
+  h += '<p class="meta">发布者 · ' + esc(o.nick) + '</p>';
   h += '<div class="num"><span style="color:#6F8390">' + numberLabel(o.game) + '</span>';
   h += '<b class="' + (unlocked ? 'open' : 'lock') + '">' + (unlocked ? esc(o.number) : '•••••• 抢单后可见') + '</b></div>';
   if (o.status === 0) {
     h += '<button class="btn" data-act="grab" data-id="' + o.id + '">立即抢单</button>';
   } else {
-    h += '<div class="foot"><span style="color:' + (o.takenByMe ? '#2EE6A8' : '#6F8390') + '">' + (o.takenByMe ? '已抢到 · 可联系对方' : '已被抢走') + '</span>';
-    if (o.takenByMe) h += '<button class="mini" style="margin-left:auto" data-act="copycard" data-id="' + o.id + '">复制对方信息</button>';
-    h += '</div>';
+    h += '<div class="foot"><span style="color:#2EE6A8">已抢到 · 可联系对方</span>';
+    h += '<button class="mini" style="margin-left:auto" data-act="copycard" data-id="' + o.id + '">复制对方信息</button></div>';
   }
   h += '</div>';
   return h;
@@ -293,33 +311,36 @@ function renderPost(){
   h += '<button data-act="game" data-g="1" class="' + (g===1?'on':'') + '">我的世界</button></div>';
   h += '<p class="label">你的游戏昵称</p><input id="fNick" maxlength="20" placeholder="例如：蛋仔小北">';
   h += '<p class="label">' + (g===EGG ? '蛋仔数字编号' : 'MC 编号 / MC 名') + '</p>';
-  h += '<input id="fNum" maxlength="32" placeholder="' + (g===EGG ? '例如：312904786' : '例如：MineKing_07') + '">';
+  h += '<input id="fNum" maxlength="32" inputmode="' + (g===EGG ? 'numeric' : 'text') + '" placeholder="' + (g===EGG ? '例如：312904786' : '例如：MineKing_07') + '">';
   h += '<p class="label">需要什么帮助</p><textarea id="fNeed" maxlength="200" placeholder="写清楚需求，接单的人更容易看懂"></textarea>';
   h += '<p class="label">联系方式</p><input id="fContact" maxlength="40" placeholder="QQ / 微信 / 游戏内 ID">';
-  h += '<p class="note">抢单成功后，接单方才能看到你的编号和联系方式。</p>';
+  h += '<p class="note">抢单成功后，接单方才能看到你的编号和联系方式；未抢单的人查接口也拿不到。</p>';
   h += '<button class="btn" data-act="publish" style="margin-top:16px">免费发布点单</button>';
   $('#view').innerHTML = h;
   $('#view').scrollTop = 0;
 }
 
 function renderMine(){
-  var mine = state.orders.filter(function(o){ return o.status === 1 && o.takenByMe; });
-  var posted = state.orders.filter(function(o){ return o.mine; });
-  var h = '<p class="sect">我抢到的单 (' + mine.length + ')</p>';
-  if (!mine.length) h += '<div class="empty">还没抢到单，去大厅碰碰手速</div>';
-  else for (var i = 0; i < mine.length; i++) h += cardHtml(mine[i]);
+  var list = state.mine || [];
+  var taken = list.filter(function(o){ return o.takenByMe; });
+  var posted = list.filter(function(o){ return o.mine; });
+  var h = '<p class="sect">我抢到的单 (' + taken.length + ')</p>';
+  if (!taken.length) h += '<div class="empty">还没抢到单，去大厅碰碰手速</div>';
+  else for (var i = 0; i < taken.length; i++) h += cardHtml(taken[i]);
+
   h += '<p class="sect">我发布的单 (' + posted.length + ')</p>';
   if (!posted.length) h += '<div class="empty">你还没发过单</div>';
   else {
     for (var j = 0; j < posted.length; j++) {
       var o = posted[j];
+      var st = o.status === 0 ? '等待抢单' : (o.takenByMe ? '已被自己接' : '已被接走');
       h += '<div class="card"><div class="top"><span class="tag ' + (o.game===EGG?'egg':'mc') + '">' + gameName(o.game) + '</span>';
-      h += '<span class="time" style="color:' + (o.status===0 ? '#FFC93C':'#2EE6A8') + '">' + (o.status===0 ? '等待抢单' : (o.takenByMe ? '已被自己接' : '已被接走')) + '</span></div>';
+      h += '<span class="time" style="color:' + (o.status===0 ? '#FFC93C':'#2EE6A8') + '">' + st + '</span></div>';
       h += '<p class="need">' + esc(o.need) + '</p>';
       h += '<p class="meta">' + esc(o.nick) + ' · ' + numberLabel(o.game) + ' ' + esc(o.number) + (o.contact ? ' · ' + esc(o.contact) : '') + '</p></div>';
     }
   }
-  h += '<button class="linkbtn" data-act="reset">重置演示数据</button>';
+  h += '<button class="linkbtn" data-act="reload">刷新数据</button>';
   $('#view').innerHTML = h;
   $('#view').scrollTop = 0;
 }
@@ -346,12 +367,12 @@ function roundRect(c, x, y, w, h, r){
 }
 
 function paintArt(c, w, h){
-  var g = c.createLinearGradient(0, 0, w, h);
   var palettes = [
     ['#1B3A4B','#2A6F6B'], ['#3A2A4B','#1B4B5A'], ['#243B2E','#1F4A5C'],
     ['#3B2F1E','#23504E'], ['#2B2B4D','#155E63']
   ];
   var p = palettes[Math.floor(Math.random() * palettes.length)];
+  var g = c.createLinearGradient(0, 0, w, h);
   g.addColorStop(0, p[0]);
   g.addColorStop(1, p[1]);
   c.fillStyle = g;
@@ -503,9 +524,9 @@ function setupCaptcha(order){
       knob.textContent = '✓';
       hint.classList.add('hide');
       msg.className = 'capMsg good';
-      msg.textContent = '验证通过，正在为你抢单…';
+      msg.textContent = '验证通过，正在抢单…';
       draw();
-      setTimeout(function(){ grabOrder(order); }, 520);
+      setTimeout(function(){ grabOrder(order); }, 420);
     } else {
       fail('拼图未对齐，请重新拖动');
     }
@@ -544,29 +565,13 @@ function setupCaptcha(order){
 
 function grabOrder(order){
   closeMask();
-  var lost = Math.random() * 100 < 18;
-  var idx = -1;
-  for (var i = 0; i < state.orders.length; i++) if (state.orders[i].id === order.id) idx = i;
-  if (idx < 0) { toast('这一单已经不在了'); render(); return; }
-  var o = state.orders[idx];
-  if (o.status !== 0) { showLost(); render(); return; }
-  if (lost) {
-    o.status = 1;
-    o.takenByMe = false;
-    o.taker = ['手速党','抢单王','夜猫子','路人甲','老玩家','闪电侠'][Math.floor(Math.random()*6)];
-    o.takenTime = Date.now();
-    persist();
-    render();
-    showLost();
-    return;
-  }
-  o.status = 1;
-  o.takenByMe = true;
-  o.taker = '我';
-  o.takenTime = Date.now();
-  persist();
-  render();
-  showSuccess(o);
+  rpc('jiedan_claim', { p_id: order.id, p_token: TOKEN, p_taker: '玩家' })
+    .then(function(row){
+      if (row && row.id) { showSuccess(row); }
+      else { showLost(); }
+      refresh(true);
+    })
+    .catch(function(){ toast('抢单请求失败，请重试'); });
 }
 
 function infoRow(k, v, copyable){
@@ -591,11 +596,12 @@ function showSuccess(o){
     '<button class="btn" data-act="copyall" data-id="' + o.id + '" style="margin-top:16px">复制全部信息</button>' +
     '<button class="btn ghost" data-act="maskclose" style="margin-top:10px">知道了</button>'
   );
+  window.__lastClaim = o;
 }
 
 function showLost(){
   openMask(
-    '<h2>手慢了</h2><p class="sub" style="line-height:1.65;margin-top:10px">这一单刚刚被别人抢先接走，验证码通过也来不及了，换一单试试。</p>' +
+    '<h2>手慢了</h2><p class="sub" style="line-height:1.65;margin-top:10px">这一单刚刚被别人抢先接走，服务器是原子操作，谁先抢到算谁的。</p>' +
     '<button class="btn" data-act="maskclose" style="margin-top:18px">去抢下一单</button>'
   );
 }
@@ -618,7 +624,10 @@ function fallbackCopy(text, done){
 }
 
 function findOrder(id){
-  for (var i = 0; i < state.orders.length; i++) if (state.orders[i].id === id) return state.orders[i];
+  var pools = [state.hall || [], state.mine || []];
+  for (var p = 0; p < pools.length; p++) {
+    for (var i = 0; i < pools[p].length; i++) if (pools[p][i].id === id) return pools[p][i];
+  }
   return null;
 }
 
@@ -631,57 +640,61 @@ document.addEventListener('click', function(e){
     else if (act === 'grab') {
       var o = findOrder(el.getAttribute('data-id'));
       if (!o) return;
-      if (o.mine) { toast('这是你自己发的单'); return; }
+      var mineRow = (state.mine || []).filter(function(m){ return m.mine && m.id === o.id; })[0];
+      if (mineRow) { toast('这是你自己发的单'); return; }
       openCaptcha(o);
     }
     else if (act === 'capcancel') { closeMask(); }
     else if (act === 'maskclose') { closeMask(); }
     else if (act === 'copyone') { copy(el.getAttribute('data-v')); }
-    else if (act === 'copyall') { var o2 = findOrder(el.getAttribute('data-id')); if (o2) copy(fullText(o2)); }
+    else if (act === 'copyall') { if (window.__lastClaim) copy(fullText(window.__lastClaim)); }
     else if (act === 'copycard') { var o3 = findOrder(el.getAttribute('data-id')); if (o3) copy(fullText(o3)); }
-    else if (act === 'publish') publish();
-    else if (act === 'reset') {
-      if (confirm('确定重置为演示数据？你发布的单会被清空。')) {
-        state.orders = seed();
-        persist();
-        render();
-        toast('已重置');
-      }
-    }
+    else if (act === 'publish') publish(el);
+    else if (act === 'reload') { state.hall = null; state.mine = null; render(); refresh(); }
     return;
   }
   var nb = e.target.closest('#nav button');
-  if (nb) { state.tab = parseInt(nb.getAttribute('data-tab'), 10); state.filter = -1; render(); return; }
+  if (nb) {
+    state.tab = parseInt(nb.getAttribute('data-tab'), 10);
+    state.filter = -1;
+    render();
+    if (state.tab !== 1) refresh(true);
+    return;
+  }
   if (e.target.id === 'mask') closeMask();
 });
 
-function publish(){
-  var nick = ($('#fNick') || {}).value || '';
-  var num = ($('#fNum') || {}).value || '';
-  var need = ($('#fNeed') || {}).value || '';
-  var contact = ($('#fContact') || {}).value || '';
-  nick = nick.trim(); num = num.trim(); need = need.trim(); contact = contact.trim();
+function publish(btn){
+  var nick = (($('#fNick') || {}).value || '').trim();
+  var num = (($('#fNum') || {}).value || '').trim();
+  var need = (($('#fNeed') || {}).value || '').trim();
+  var contact = (($('#fContact') || {}).value || '').trim();
   if (!nick) { toast('先填一下游戏昵称'); return; }
   if (!num) { toast(state.postGame === EGG ? '填一下蛋仔数字编号' : '填一下 MC 编号或 MC 名'); return; }
   if (need.length < 4) { toast('需求写详细一点，至少 4 个字'); return; }
-  var id = 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  state.orders.unshift({
-    id: id, game: state.postGame, nick: nick, number: num, need: need, contact: contact,
-    time: Date.now(), status: 0, mine: true, takenByMe: false, taker: '', takenTime: 0
+  btn.disabled = true;
+  btn.textContent = '正在发布…';
+  rpc('jiedan_post', {
+    p_token: TOKEN, p_game: state.postGame, p_nick: nick,
+    p_number: num, p_need: need, p_contact: contact
+  }).then(function(){
+    toast('发布成功，完全免费');
+    state.tab = 0;
+    state.filter = -1;
+    state.hall = null;
+    render();
+    refresh();
+  }).catch(function(){
+    btn.disabled = false;
+    btn.textContent = '免费发布点单';
+    toast('发布失败，请重试');
   });
-  persist();
-  toast('发布成功，完全免费');
-  state.tab = 0;
-  state.filter = -1;
-  render();
 }
 
-(function init(){
-  var saved = load();
-  state.orders = saved || seed();
-  if (!saved) persist();
-  render();
-})();
+refresh();
+setInterval(function(){
+  if (state.tab === 0 && !document.querySelector('.mask.show')) refresh(true);
+}, 20000);
 </script>
 </body>
 </html>
